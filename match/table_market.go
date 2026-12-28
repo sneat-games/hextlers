@@ -1,0 +1,134 @@
+package match
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+)
+
+// Trade is submitted from the active player's perspective. Reply and pass
+// always act for the authenticated caller. Only accept names a partner.
+type Trade struct {
+	Op                      string
+	Give, Take, Peers, Flex []int
+	Peer                    int
+}
+
+// Offer contains only the participants and terms visible to this seat.
+// A missing reply means undecided, a nil reply means declined.
+type Offer struct {
+	Give, Take, Peers, Flex []int
+	Replies                 map[int][][]int
+}
+
+// MarketView excludes the private engine revision and other players' hands.
+type MarketView struct {
+	Ports              [][]int
+	Kinds, Rates, Used []int
+	Sent               int
+	Open               bool
+	Offer              *Offer
+}
+
+type marketState struct {
+	MarketView
+	Rev int
+}
+
+// Exchange records a completed trade. Peer zero denotes the bank.
+type Exchange struct {
+	Turn, Player, Peer int
+	Give, Take         []int
+}
+
+func (p *position) marketFor(seat int) MarketView {
+	m := p.Market
+	v := MarketView{Ports: m.Ports, Kinds: m.Kinds}
+	if p.Die == 0 || p.Before || p.Discard > 0 || p.Phase != "" || p.Won != 0 {
+		return v
+	}
+	if seat == p.P {
+		v.Rates, v.Sent, v.Used, v.Open, v.Offer = m.Rates, m.Sent, m.Used, true, m.Offer
+	} else if m.Offer != nil && slices.Contains(m.Offer.Peers, seat) {
+		o := *m.Offer
+		o.Peers = []int{seat}
+		o.Replies = map[int][][]int{}
+		if answer, ok := m.Offer.Replies[seat]; ok {
+			o.Replies[seat] = answer
+		}
+		v.Offer = &o
+	}
+	return v
+}
+
+// Awaiting returns the first unanswered invitee at or above minSeat.
+func (t *Table) Awaiting(minSeat int) int {
+	if o := t.pos.Market.Offer; o != nil {
+		for _, n := range o.Peers {
+			if _, done := o.Replies[n]; !done && n >= minSeat {
+				return n
+			}
+		}
+	}
+	return 0
+}
+
+var errTrade = errors.New("trade unavailable")
+
+// Trade checks the authenticated seat before passing a bounded command to
+// the rules. The host must serialize and reject stale requests before calling.
+func (t *Table) Trade(seat int, c Trade) error {
+	p := &t.pos
+	responder := c.Op == "pass" || c.Op == "reply"
+	if seat < 1 || seat >= len(p.Bank) || (seat == p.P) == responder ||
+		len(c.Give) > 9 || len(c.Take) > 9 || len(c.Peers) > 3 || len(c.Flex) > 2 ||
+		(c.Peer != 0 && c.Op != "accept") || (c.Op != "offer" && (c.Peers != nil || c.Flex != nil)) ||
+		((c.Op == "pass" || c.Op == "accept" || c.Op == "cancel") && (c.Give != nil || c.Take != nil)) {
+		return errTrade
+	}
+	args := []any{c.Op, p.Market.Rev}
+	switch c.Op {
+	case "bank", "offer":
+		args = append(args, c.Give, c.Take)
+		if c.Op == "offer" {
+			args = append(args, c.Peers)
+			if c.Flex != nil {
+				args = append(args, c.Flex)
+			}
+		}
+	case "reply":
+		args = append(args, seat, c.Give, c.Take)
+	case "pass":
+		args = append(args, seat)
+	case "accept":
+		args = append(args, c.Peer)
+	case "cancel":
+	default:
+		return errTrade
+	}
+	data, _ := json.Marshal(args)
+	if err := t.apply("market", string(data)); err != nil {
+		return errTrade
+	}
+	return nil
+}
+
+// Capture only settled terms, after the engine has accepted the command.
+// Never reuse the previous log's backing array while HTTP views can read it.
+func (t *Table) record(p position, data string) {
+	var a []json.RawMessage
+	_ = json.Unmarshal([]byte(data), &a)
+	e := Exchange{Turn: p.Turn, Player: p.P}
+	switch string(a[0]) {
+	case `"bank"`:
+		_ = json.Unmarshal(a[2], &e.Give)
+		_ = json.Unmarshal(a[3], &e.Take)
+	case `"accept"`:
+		_ = json.Unmarshal(a[2], &e.Peer)
+		terms := p.Market.Offer.Replies[e.Peer]
+		e.Give, e.Take = terms[0], terms[1]
+	default:
+		return
+	}
+	t.log = append(slices.Clone(t.log[max(0, len(t.log)-15):]), e)
+}

@@ -31,7 +31,7 @@ type Description struct {
 	ProgressCards []CardDeclaration     `json:"progressCards,omitempty"`
 }
 
-// Selection has no mutators. Its only sources are embedded in this build.
+// Selection has no mutators. Compose uses only embedded sources.
 type Selection struct {
 	pins   []Pin
 	active map[string]binding
