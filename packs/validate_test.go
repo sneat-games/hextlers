@@ -2,7 +2,9 @@ package packs
 
 import (
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -174,5 +176,45 @@ func TestDeclarationCounts(t *testing.T) {
 	}
 	if CountKnown(metric, events) != 1 || selectPacks(t, Default).Count(metric, events) != 1 || selectPacks(t, extended).Count(metric, events) != 1 || CountKnown("other", events) != 0 {
 		t.Fatal("wrong declaration provenance")
+	}
+}
+
+func TestValidateFailures(t *testing.T) {
+	t.Chdir("..")
+	s := selectPacks(t, Default)
+	for _, tc := range []struct{ name, script, want string }{
+		{"missing executable", "", "lean --version:"},
+		{"wrong version", "echo 'Lean (version 4.0.0, fixture)'", "expected Lean 4.36.0"},
+		{"model fails", `if [ "$1" = "--version" ]; then
+ echo 'Lean (version 4.36.0, fixture)'
+ else
+ echo 'fixture model error' >&2
+ exit 7
+ fi`, "fixture model error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := t.TempDir()
+			t.Setenv("PATH", bin)
+			if tc.script != "" {
+				if err := os.WriteFile(filepath.Join(bin, "lean"), []byte("#!/bin/sh\n"+tc.script+"\n"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if report, err := s.Validate("attack"); report != (Report{}) || err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("report %+v, error %v; want %q", report, err, tc.want)
+			}
+		})
+	}
+	t.Run("missing sources", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		if report, err := s.Validate("attack"); report != (Report{}) || !os.IsNotExist(err) {
+			t.Fatalf("report %+v, error %v; want missing source", report, err)
+		}
+		if reports, err := s.ValidateAll(); reports != nil || err == nil || !strings.Contains(err.Error(), "attack:") {
+			t.Fatalf("reports %+v, error %v; want action context", reports, err)
+		}
+	})
+	if reports, err := (Selection{}).ValidateAll(); reports != nil || err == nil || err.Error() != "no active rules" {
+		t.Fatalf("reports %+v, error %v; want empty selection error", reports, err)
 	}
 }

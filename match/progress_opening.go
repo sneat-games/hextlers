@@ -17,6 +17,12 @@ func (s *Session) StartLive(data string) (string, error) {
 		if json.Unmarshal(args[0], &mode) != nil || json.Unmarshal(args[3], &placement) != nil {
 			return "", errors.New("invalid local match opening")
 		}
+		if mode == "standard" && placement == "place" && s.robber {
+			var profile string
+			if len(args) != 7 || json.Unmarshal(args[6], &profile) != nil || profile != "robber" {
+				return "", errors.New("placed Standard needs the robber profile")
+			}
+		}
 		if mode == "expansion" && placement == "place" && (len(args) != 7 || !s.progress) {
 			return "", errors.New("placed Guilds & Knights needs compatible progress rules")
 		}
@@ -35,6 +41,11 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 		return true
 	}
 
+	var profile string
+	if json.Unmarshal(args[6], &profile) == nil && profile == "robber" {
+		var mode string
+		return s.robber && json.Unmarshal(args[0], &mode) == nil && mode == "standard"
+	}
 	var orders [][]*int
 	var state struct {
 		Progress struct {
