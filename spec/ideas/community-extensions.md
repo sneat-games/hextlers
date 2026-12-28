@@ -23,6 +23,11 @@ Owner request, 2026-12-28:
 
 > it should be very smooth experience that encourage public repos creation on GitHub and links sharing
 
+The work has two goals, in this order (owner, 2026-12-28):
+
+1. **Develop the game ecosystem.** More rules, more creators, more games played.
+2. **Promote the Sneat Dev ecosystem, first of all [SpecsCore](https://specscore.md).**
+
 The pattern to match is [Retake](https://nodetool.ai/retake/#install). Its site gives one sentence to paste into a coding agent. The agent installs the tool, its skill and opens it.
 
 **Today nobody outside this project can play their own rule.** The [Create page](https://hextlers.com/create/) offers a README draft and says that a personal fork won't load. Checked in the source on 2026-12-28:
@@ -196,10 +201,29 @@ Each step of making or playing an extension should show Hextlers to someone new.
 3. **Every finished game offers *Make your own version*.** This copies a sentence that starts from the extension just played and credits its author.
 4. **The Extensions page shows a hand-picked shelf** and links to the GitHub topic for everything else. It needs no database and no scheduled job.
 5. **Launch with the ten tutorials already playable**, each with a clip of about 20 seconds showing the sentence, then the game.
-6. **Tell three groups three different things.** Board-game players: *play your house rule tonight*. People who use coding agents: *one sentence to a playable game*. The Lean and Specs Core communities: *a small rule with a proof you can play*.
+6. **Tell three groups three different things.** Board-game players: *play your house rule tonight*. People who use coding agents: *one sentence to a playable game*. The Lean and SpecsCore communities: *a small rule with a proof you can play*.
 7. **Run a house-rule challenge.** One theme, a fixed closing date and the winner on the shelf.
 
-Watch one number first: extensions played by someone other than their author. Counting it must follow the site's existing consent rules.
+Watch one number for each goal. For the game: extensions played by someone other than their author. For SpecsCore: extension creators who later use it in a repository that is not a Hextlers extension. Count from public repositories where possible, and otherwise only within the consent rules of the site and the [SpecsCore telemetry policy](https://specscore.md/cli/telemetry).
+
+### How it promotes SpecsCore
+
+**Making a game rule is a first SpecsCore project that takes minutes and ends in something to play.** Creators should meet SpecsCore because it helped them, not because we put a logo in their way.
+
+| Moment | What the creator or player sees |
+| --- | --- |
+| Agreeing on the rule | The examples the agent shows for a yes *are* the SpecsCore acceptance criteria. The creator has reviewed a specification without being told to learn one. |
+| A failed check | The message names the example that broke: *Example 2 says the four-for-one trade still works. Your rule blocks it.* |
+| Game setup | **How this rule works** shows those same examples, with a link to the full specification in SpecsCore Studio. |
+| The new repository | A small line in the README: *Rule specified with SpecsCore, proved in Lean.* The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
+| After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
+| Tutorials | Each has a short part called *What the specification did for us*. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
+
+- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Check that Studio shows a public specification without signing in before linking players to it.
+- The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
+- Mention another Sneat Dev tool only where this work really uses it. A list of our products in every creator's repository would look like advertising, and people would delete it.
+- Creators may remove the README line. The specification stays because the checks use it.
+- The SpecsCore marketplace lists the Hextlers skill as a worked example, which also brings its users to the game.
 
 ## Alternatives Considered
 
@@ -218,7 +242,7 @@ One person with a coding agent turns one sentence into a public repository, and 
 2. **The tool.** `new`, `check` and `play` with several extensions and bots from folders and repositories, and an installable release.
 3. **The game page.** Generic pieces, refusal reasons, drafts and shared links with previews. This page is in the private `hextlers-cloud` repository.
 4. **The front door.** Skill, `publish`, starter template, Create page, agent page and tutorial pages.
-5. **Launch.** The shelf, clips, posts and challenge.
+5. **Launch.** The shelf, clips, posts, challenge and the SpecsCore tutorial.
 
 Test the whole journey with a fresh computer, a new GitHub account and a second person's phone before launch.
 
@@ -239,6 +263,7 @@ Test the whole journey with a fresh computer, a new GitHub account and a second 
 | Must-be-true | Hostile rules cannot freeze, crash or alter the page. | Attack the loader with endless loops, huge values and text containing HTML before links go live. |
 | Should-be-true | Independent extensions combine sensibly. | Play bot games for every pair of tutorials and read the failures. |
 | Should-be-true | GitHub serves archives reliably without a token. | Measure refusals under expected load. Keep recent copies by commit. |
+| Should-be-true | Making a rule leads people to SpecsCore for other work. | Ask the first 20 creators a month later, and look for `specscore.yaml` in their other public repositories. |
 | Might-be-true | Friends make their own version. | Count new repositories that credit an earlier extension. |
 
 These targets are proposals. No demand has been shown yet.
@@ -247,7 +272,7 @@ These targets are proposals. No demand has been shown yet.
 
 - **New Features this would create:** extension interface, extension tool, shared extension links, creator skill and tutorials.
 - **Existing Features affected:** [Pack composition](../features/rule-composition/README.md), [public extension ownership](../features/public-extensions/README.md), [bots](../features/bots/README.md), [Scout](../features/scout/README.md), [Farm](../features/farm/README.md), [Iron World](../features/iron-world/README.md), [progress cards](../features/progress-cards/README.md) and [local match](../features/local-match/README.md).
-- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`.
+- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. The SpecsCore site, Studio and marketplace for the second goal.
 - **Earlier decision narrowed:** decision D25 in the game repository says to finish conflict declarations and automatic pair testing before accepting outside extensions. That stays true for official packs. Links to community extensions rely on the combination rules above and a clear label instead.
 
 ## Open Questions
