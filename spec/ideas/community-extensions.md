@@ -180,7 +180,7 @@ Each tutorial is one short page and one small public repository with a Play butt
 | **First** | Forbid a move | *Storm Ports.* After a seven, ports close for the rest of the turn. The normal four-for-one trade and a merchant's rate still work, because neither is a port. | Partly. The trade can be refused, but the port price still shows and no reason is given. |
 | **Second** | Change a price | Roads cost one wood less after your fifth road. | Partly. An add-on can set prices only at the start. |
 | | Change an existing rule | Nobody can be robbed twice in a row. If only one player could be robbed and they were last, nobody is. | No. Robber choices never ask extensions. |
-| | Pay a bonus | After a double, everyone chooses one resource. | No. Nothing can ask the other players. |
+| | Pay a bonus | After a double, everyone chooses one resource. | No. Only the Guilds & Knights pack can ask other players to choose. |
 | | Write a bot | A bot that never trades with the leader. | No. Scout is the only bot, and the trade view has no scores. |
 | **Third** | Add a building | A watchtower on a road keeps the robber off the two tiles beside it. | No. Only Farm can add one. |
 | | Add a piece that stands on a tile | A merchant on a tile gives its owner two-for-one trades in that resource. | Only as a built-in Guilds & Knights card. |
@@ -359,7 +359,7 @@ These targets are proposals. No demand has been shown yet.
 - **New Features this would create:** extension interface, extension tool, shared extension links, creator skill and tutorials.
 - **Existing Features affected:** [Pack composition](../features/rule-composition/README.md), [public extension ownership](../features/public-extensions/README.md), [bots](../features/bots/README.md), [Scout](../features/scout/README.md), [Farm](../features/farm/README.md), [Iron World](../features/iron-world/README.md), [progress cards](../features/progress-cards/README.md) and [local match](../features/local-match/README.md).
 - **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`.
-- **Earlier decision kept:** decision D25 in the game repository asks for conflict declarations and automatic pair testing before outside extensions are combined with others. Declarations are required here for every extension. Shared links carry one community extension, checked with the official packs, until pair testing is automatic. The owner's request for several extensions from several repositories applies to the command-line tool from the start.
+- **Earlier decision changed for the command-line tool:** decision D25 in the game repository asks for conflict declarations and automatic pair testing before accepting outside extensions. On 2026-12-28 the owner asked that the tool "start and play a board with multiple extensions and multiple bots from multiple repos passed as parameters". So the tool requires declarations, refuses conflicts, and starts an untested combination after saying so. Shared links keep D25 for combinations. They carry one community extension, checked with the official packs, until pair testing is automatic. Record this in D25 when the first feature is specified.
 
 ## Open Questions
 
