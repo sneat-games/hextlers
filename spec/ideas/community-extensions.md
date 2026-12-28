@@ -34,13 +34,13 @@ The pattern to match is [Retake](https://nodetool.ai/retake/#install). Its site 
 
 | What a creator needs | Today |
 | --- | --- |
-| Load an extension from a folder or repository | Only the packs built into the program can be selected. |
+| Play an extension from a folder or repository | A game can select only the packs built into it. The command-line tool can check a local pack that declares progress cards, but cannot play it. |
 | Add an action | Standard refuses any extra pack except Farm and Iron World, and names them in several places. |
 | Use several bots | One script, Scout, plays every bot seat. |
 | Meet an unfamiliar action | Scout stops with an error on an action it does not know. |
 | See the new piece on the board | The board draws farms with code written for Farm. |
 | Know why a move is refused | An extension can block a trade, but the player gets no reason. |
-| Install the command-line tool | There is no release. It must be built with Go. |
+| Install the command-line tool | There is no release. The instructions build it with Go. |
 
 The Create page's own example, closing ports after a seven, could block the trade today. The player would see the usual port price and then a failure without an explanation.
 
@@ -52,10 +52,10 @@ Open the rules to outside extensions first, then make creating and sharing one s
 
 1. **I open hextlers.com/create and type my rule.** *When a seven is rolled, ports close for the rest of that turn.* The page puts it into a sentence for my coding agent, with a Copy button.
 2. **I paste it.** The agent installs the `hextler` tool and the skill. It asks me at most two questions about cases I did not think of, such as whether the normal four-for-one bank trade still works. It shows my rule back to me as short examples and I say yes.
-3. **I wait.** The agent writes the specification, the rule and its Lean model, runs the checks and plays bot games. At each step I see in a few words what it is doing and why, with a link to learn more. I do nothing.
+3. **I wait.** The agent writes the specification, the rule and its Lean model, checks the examples and plays bot games. At each step I see in a few words what it is doing and why, with a link to learn more. I do nothing.
 4. **My browser opens on a real game with my rule on.** After a seven the port shows *Closed this turn · Storm Ports*. I ask for changes in plain words and the game opens again.
 5. **I say "publish it".** The agent shows the repository name, the account and that it will be public. I say yes once. I get a public repository and a link.
-6. **I send the link to a friend.** The message shows the extension's name, its rule in one line and a picture. The friend taps it and reaches game setup with my rule on, without an account or an install.
+6. **I send the link to a friend.** In most chat apps the message shows the extension's name, its rule in one line and a picture. The friend taps it and reaches game setup with my rule on, without an account or an install.
 7. **The friend finishes a game** and sees *Share this rule* and *Make your own version*. The second one starts this journey again from my extension.
 
 ### What to paste
@@ -81,24 +81,26 @@ The starter template is a public repository, `sneat-games/hextlers-extension-tem
 | Share an extension | `https://hextlers.com/play/github.com/ana/hextlers-ext-storm-ports` |
 | Fix a version | the same link with `@v1.2.0` or a commit at the end |
 | Combine more | add `?ext=github.com/ben/hextlers-ext-tolls&bot=github.com/cy/hextlers-bot-raider` |
-| Try a draft before publishing | `https://hextlers.com/play/#draft=…` |
+| Try a small draft before publishing | `https://hextlers.com/play/#draft=…` |
 
-**Use the path for published extensions.** Anyone can build the link by putting `hextlers.com/play/` before a GitHub address. The deciding reason is the preview. A chat app asks our server for the page, and the part after `#` never reaches a server. With `#ext=` every shared extension would show the same Hextlers card. A path lets each one show its own name, rule and picture.
+**Use the path for published extensions.** Anyone can build the link by putting `hextlers.com/play/` before a GitHub address. The deciding reason is the preview. A chat app asks our server for the page, and the part after `#` never reaches a server. With `#ext=` every shared extension would show the same Hextlers card. A path lets our server describe each one. The preview picture is a separate address, with a general Hextlers picture when the extension has none. A link that combines several shows the first one's name and lists the rest.
 
-**Use `#` for drafts**, because there the same property helps. The rule files are compressed into the link and never sent to us. Farm's manifest and rule fit in about 2,100 characters and Iron World's in about 900.
+**Use `#` for small drafts**, because there the same property helps. The rule files are compressed into the link and are not sent to us in the request. The page can read them, so drafts must stay out of its analytics and error reports. Farm's manifest and rule fit in about 2,100 characters and Iron World's in about 900. A draft with pictures or several packs does not fit. The page opens those from one file on the creator's device.
 
-A link without a version follows the repository's default branch. The game shows the exact commit and stores it with the match, so a replay keeps its rules. *Share this rule* offers the latest version. *Share this game* fixes the commit.
+A link without a version follows the repository's default branch. When a game starts, it fixes every extension and bot to an exact commit and records them with file digests, the game build and the setup. *Share this rule* offers the latest version. *Share this setup* fixes all commits. Neither contains the moves that were played. Those stay in the downloadable replay, which also carries the rule files, because a repository can disappear.
 
 ### How a shared link loads
 
-Our server downloads one archive of the repository from GitHub, takes only the named rule files, checks their size and shape, and places them in the page as data. A test with Farm took one request of 26 KB. The archive also names its exact commit, so no GitHub token is needed. The game page itself still makes no network requests. There is no database and no upload form.
+Our server downloads one archive of each repository from GitHub, takes only the named rule files and places them in the page as data. A test with Farm took one request of 26 KB. The archive also names its exact commit, so no GitHub token is needed. After it has loaded, the game page makes no network requests for the game. There is no database and no upload form.
 
-- Extensions contain Starlark rules, text and small PNG or WebP pictures. They never contain JavaScript, HTML or SVG.
-- Starlark has no access to the network, files or clock. It runs in the player's browser under the existing step limits. Test memory limits with hostile examples before release, and give the player a working Stop.
-- Names and descriptions are length-limited and shown as text only. The current page builds parts of the screen from HTML strings, so this needs its own tests.
-- The setup screen says *Made by ana on GitHub. Not checked by Hextlers.*
-- Lean files from a shared repository are never run by our servers, the browser or `hextler play`.
-- A short list in the site's source blocks repositories we have to take down.
+**A shared link must be safe to open even if its author is hostile.** Shared links stay off until all of these are tested with deliberately hostile extensions:
+
+- **Download.** Only public GitHub repositories, and only GitHub's own redirect. Read the archive as a stream without unpacking it to disk. Accept a fixed list of file names. Refuse links, unsafe paths and duplicate entries. Limit the number of entries, the compressed and unpacked size, the time, the number of repositories and the total work. The command-line tool follows the same rules.
+- **Page.** Repository text enters the page as data that cannot end a script or a tag, and preview text is escaped for its place. The page builds parts of the screen from HTML strings today and shares its address with account pages, so names, labels, reasons and card texts must be shown as text only.
+- **Content.** Extensions contain Starlark rules, text and small PNG or WebP pictures with checked type and size. They never contain JavaScript, HTML or SVG.
+- **Running.** Starlark has no access to the network, files or clock. Its step limit does not limit memory, and today the game runs on the page's own thread, where a Stop button could not interrupt it. Run the rules in a separate worker that the page can end, with limits on memory, output and time for the whole game. The command-line tool runs them in a separate limited process without credentials.
+- **People.** The setup screen says *Made by ana on GitHub. Not checked by Hextlers.* A short list in the site's source blocks repositories we have to take down.
+- **Lean** files from a shared repository are never run by our servers, the browser or `hextler play`.
 
 ### Lean without a big install
 
@@ -106,23 +108,23 @@ Creators should not have to install Lean. The full download is 638 MB.
 
 | Where Lean runs | Use it for |
 | --- | --- |
-| **GitHub Actions in the creator's repository** | The default. The template includes it. Standard runners are free for public repositories and GitHub isolates the job. |
-| **The creator's computer** | Optional, for a proof result before publishing. If Lean is present, `hextler check` uses it. Otherwise it can offer a smaller copy. A trimmed macOS copy came to 128 MB. It gave the same results as the full one for Farm and Standard, each in about 2 seconds. It works only for models that import nothing, so community models must import nothing. |
+| **GitHub Actions in the creator's repository** | The default. The template includes it, with read-only permissions and no secrets. It checks the proofs and compares the Lean model with the Starlark rule. Standard runners are free for public repositories. |
+| **The creator's computer** | Only when they ask for it, with `hextler check --lean`. A trimmed macOS copy came to 128 MB. It gave the same results as the full one for Farm and Standard, each in about 2 seconds. It works only for models that import nothing, so community models must import nothing. Offer that copy later if people want it. |
 | **Our own checking service** | Later, for a *Verified* badge. A badge we stand behind needs a check we ran ourselves. The service would run strangers' code, so it needs isolation, limits and an owner. |
 | **The public Lean website** | Do not use. We found no documented interface or permission for automated use. |
 
-A new rule can be played before its proofs are checked. Until then it is a draft. The skill always writes the Lean model, and the repository's badge shows whether the proofs passed. Official packs keep the full [rule contract](../../docs/decisions.md#rule-contract).
+An extension therefore has two honest states. A **draft** passed its examples and bot games, and can be played and shared at once. **Proofs passed** appears only after the repository's own checks succeeded for that exact commit. The README badge shows which one it is, and nothing says *proved* before that. Official packs keep the full [rule contract](../../docs/decisions.md#rule-contract) before release. Lean stays optional for community bots, as [the bot rules](../features/bots/README.md#req-policy) already say.
 
 ### The command-line tool
 
 | Command | Result |
 | --- | --- |
 | `hextler new storm-ports` | A working extension folder. Add `--bot` for a bot. |
-| `hextler check` | Checks the files, examples, specification and Lean if available, then plays bot games to the end. Every failure names the file, the line and what to change. |
-| `hextler play` | Starts a table in the terminal. Add `--browser` to open the same table on hextlers.com. |
-| `hextler publish` | Runs the checks, asks once, creates the public repository, and prints the link and a ready-to-send message. |
+| `hextler check` | Checks the files, the specification and every example, then plays bot games. No Lean needed. A failure names the step and the extension or rule, with the file, line and a suggested fix where there is one. |
+| `hextler play` | Starts a table in the terminal. Add `--browser` to open the same setup as a new game on hextlers.com. |
+| `hextler publish` | Runs the checks, asks once, creates the public repository, pushes the files, waits until the play link opens that commit, then prints the link and a ready-to-send message. |
 
-`hextler play` takes any number of extensions and up to three bots (four with `--watch`), from folders, repositories or the built-in set:
+`hextler play` takes several extensions and up to three bots (four with `--watch`), from folders, repositories or the built-in set:
 
 ```sh
 hextler play \
@@ -134,44 +136,54 @@ hextler play \
 ```
 
 - You take the first seat and each `--bot` takes the next. Add `--watch` for a table of bots only.
-- `--games 200 --seed 7` plays many games without a screen and reports wins, length, blocked moves and failures. This is also how a creator tests a combination.
-- `--json` lets an agent read the table and choose moves.
+- `--games 200 --seed 7` plays many games without a screen and reports wins, length and blocked moves. Every game has a limit on moves and time, because some goals can never be reached. The report separates finished, stalled and broken games. This is also how a creator tests a combination.
+- `--json` lets an agent read the table and choose moves, seeing only what that seat may see.
 - The tool prints the exact commit of everything it downloaded. It reads only the rule files and never runs anything else from a repository.
 
-`hextler publish` uses the GitHub tool if it is signed in, and otherwise opens GitHub's form. It sets the repository's website to the play link, adds the `hextlers-extension` topic and puts a **Play** button at the top of the README. It never publishes without a yes to the exact name and account.
+`hextler publish` needs a signed-in GitHub tool. Without one it opens GitHub's form, says plainly that the files are not published yet, and continues when run again. It sets the repository's website to the play link, adds the `hextlers-extension` topic and puts a **Play** button at the top of the README. It never publishes without a yes to the exact name and account.
 
-### Several extensions at one table
+### The extension interface
 
-Extensions from different authors must combine without knowing about each other.
+Extensions from different authors must combine without knowing about each other, and none may reveal or change more than a player could.
 
-1. An extension reads the table and **returns the effects it wants**, such as *seat 2 gains one wood*. The game applies them. It cannot change the table directly. This also makes rules easier to model in Lean.
-2. Each extension has its own private memory and its own action names. Two repositories with the same short name do not collide.
-3. If any extension blocks a move, the move is blocked, and the player sees whose rule it was.
-4. Extra income and price changes add up. A price never goes below zero.
-5. Two extensions that replace the same rule or claim the same tile cannot start together. The message names both.
-6. The order given by the player never changes the result.
-7. A new action carries a label, a target, a picture and a rough value, so the board can show it and any bot can consider it.
+**What an extension may do**
 
-Farm and Iron World move to this same interface. If official packs kept a private path, creators would hit limits we never notice.
+1. It is asked at named moments: setup, prices, trade rates, before a move is offered, before and after a roll, production, the robber's choices, after a move or combat, and scoring.
+2. It sees only the facts it declared, for the seat it is acting for. Hidden hands and decks stay hidden, also from labels and refusal texts. This is the [scoped-read rule](../features/progress-cards/README.md) that progress cards already follow.
+3. It **returns effects** from a fixed list, such as *seat 2 gains one wood*. It never changes the table. The game checks the effects and applies all of them or none, together with the extension's own small memory.
+4. It can ask a player to choose. The game keeps a short queue of questions, each with the seat that may answer, a fresh list of legal answers, a safe answer if time runs out, and the point where play continues. *Everyone chooses a resource* needs this.
+5. A new action or piece carries a label, a target (tile, corner or road), a picture and a rough value for bots. A piece can depend on another, as a farm depends on its city, and leaves with it.
+6. Points are worked out again from the table each time, never handed out, so a bonus goes away when its reason does.
+
+**How several combine**
+
+1. Each extension declares what it changes. If two change the same thing in a way the game cannot merge, they cannot start together, and the message names both. Nothing is switched off silently.
+2. At each moment every extension sees the same table. Price changes are added up and limited to zero once, at the end. The order given by the player never changes the result.
+3. If any extension blocks a move, the move is blocked, and the player sees whose rule it was. The board, the bots and the final check all use the same answer.
+4. Action names and memory belong to the repository address, so equal short names do not collide.
+5. Bots that do not know an action can weigh or skip it, and a bad answer gets a safe default. Each seat has its own bot, fixed to a commit.
+6. A combination nobody has tested says so at setup.
+
+Farm and Iron World move to this same interface. If official packs kept a private path, creators would hit limits we never notice. Two cases prove the move: both packs together on a seven, where iron arrives before discards are counted, and a city's fall removing its farms before scoring.
 
 ### Tutorials define what must work
 
-Each tutorial is one short page and one small public repository with a Play button. It starts with the sentence to paste and the finished game. The files and the reasons come after that, for those who want them. The interface is ready when all of them work without special handling, so they are its acceptance tests.
+Each tutorial is one short page and one small public repository with a Play button. It starts with the sentence to paste and the finished game. The files and the reasons come after that, for those who want them. The interface is ready for a group when its tutorials work without special handling, so they are its acceptance tests.
 
-| # | Tutorial | Example rule | Works today |
+| Group | Tutorial | Example rule | Works today |
 | --- | --- | --- | --- |
-| 1 | Change a price | Roads cost one wood less after your fifth road. | Partly. Fixed prices only. |
-| 2 | Forbid a move | Ports close after a seven. | Partly. No reason is shown. |
-| 3 | Change an existing rule | A player cannot be robbed twice in a row. | No. Robber choices never ask extensions. |
-| 4 | Pay a bonus | Rolling a double gives everyone one resource of their choice. | No |
-| 5 | Add a building | A watchtower on a road protects the two tiles beside it from the robber. | No. Only Farm can do this. |
-| 6 | Add a piece that stands on a tile | A merchant on a tile gives its owner two-for-one trades in that resource. | No |
-| 7 | Add a card | *Fair Wind*. Name, description, picture, number of copies, when it can be played and what it does. | No. Only the Guilds & Knights pack can supply playable cards, and they have no description or picture. |
-| 8 | Add a way to score | Two points for holding the most ports. | No |
-| 9 | Help the last player | The player with the fewest points draws one extra resource on a seven. | No |
-| 10 | Write a bot | A bot that never trades with the leader. | No. Scout is the only bot. |
+| **First** | Forbid a move | *Storm Ports.* After a seven, ports close for the rest of the turn. The normal four-for-one trade still works. | Partly. The trade can be refused, but the port price still shows and no reason is given. |
+| **Second** | Change a price | Roads cost one wood less after your fifth road. | Partly. Prices set at the start only. |
+| | Change an existing rule | Nobody can be robbed twice in a row. If only one player could be robbed and they were last, nobody is. | No. Robber choices never ask extensions. |
+| | Pay a bonus | After a double, everyone chooses one resource. | No. Nothing can ask the other players. |
+| | Write a bot | A bot that never trades with the leader. | No. Scout is the only bot, and the trade view has no scores. |
+| **Third** | Add a building | A watchtower on a road keeps the robber off the two tiles beside it. | No. Only Farm can add one. |
+| | Add a piece that stands on a tile | A merchant on a tile gives its owner two-for-one trades in that resource. | Only as a built-in Guilds & Knights card. |
+| | Add a card | *Fair Wind.* Name, description, picture, number of copies, when it can be played and what it does. | No. The game accepts exactly three full decks from one pack, and its pictures and texts are built in. |
+| | Add a way to score | Two points while you hold the most ports. Nobody scores on a tie. | No |
+| | Help the last player | On a seven, whoever is alone in last place draws one resource before discards are counted. | No |
 
-Release 1 to 4 first. They cover changing, blocking, replacing and rewarding. Then 10, then 5 and 6, then 7, 8 and 9. Factions already have [their own contribution guide](https://github.com/sneat-games/hextlers-ext-factions).
+The card tutorial starts with its own small deck in Standard and one clear way to draw, such as after rolling a double. Adding cards to the Guilds & Knights decks comes later. Factions already have [their own contribution guide](https://github.com/sneat-games/hextlers-ext-factions).
 
 ### Learning how it works
 
@@ -193,7 +205,7 @@ The brief for each step is written in the skill, so every agent says the same co
 | Step | What the creator reads | Learn more |
 | --- | --- | --- |
 | Specification | **Writing down your rule with examples.** A specification says what must happen before anyone writes code. SpecsCore keeps it in a form that people can read and tools can check. *Why:* your sentence did not say whether the four-for-one trade closes too. Now it does. | [SpecsCore](https://specscore.md) |
-| Starlark | **Writing the rule the game will run.** Starlark is a small language that looks like Python. *Why:* it can make decisions about the game but cannot touch files or the network, so your friends can open it safely. | [Starlark](https://github.com/bazelbuild/starlark) |
+| Starlark | **Writing the rule the game will run.** Starlark is a small language that looks like Python. *Why:* it can make decisions about the game but cannot touch files or the network, so your friends can open it safely. | [Starlark in our products](https://sneat.dev/starlark/) |
 | Lean | **Describing the same rule again, for a proof.** Lean is a language in which a computer checks mathematical proofs. *Why:* I want to be sure that ports open again on the next turn in every case the model covers, not only the ones we try. | [Lean](https://lean-lang.org) |
 | Comparison | **Checking that both versions agree.** *Why:* the proof is about the Lean version and the game runs the Starlark one. If they differ, one of them is wrong. | How it works |
 | Bot games | **Playing 200 games with bots.** *Why:* a correct rule can still make a game endless or unfair. | How it works |
@@ -206,6 +218,7 @@ Rules for these texts:
 - Explain each idea fully once. When a step repeats, one line is enough.
 - *Explain more* opens the file and walks through it. *Just build it* turns the briefs off.
 - Never test people or make them read before they play.
+- The Starlark page on sneat.dev explains what the language is, why we chose it and where our products use it, then links to the [language itself](https://github.com/bazelbuild/starlark). Publish it before the skill links to it.
 
 The reasons to teach, each with an example from a real rule:
 
@@ -248,11 +261,11 @@ Each step of making or playing an extension should show Hextlers to someone new.
 2. **Every link has its own card** with the rule in one line. "Ports close after a seven" is a better invitation than "play my game".
 3. **Every finished game offers *Make your own version*.** This copies a sentence that starts from the extension just played and credits its author.
 4. **The Extensions page shows a hand-picked shelf** and links to the GitHub topic for everything else. It needs no database and no scheduled job.
-5. **Launch with the ten tutorials already playable**, each with a clip of about 20 seconds showing the sentence, then the game.
+5. **Launch with every finished tutorial playable**, each with a clip of about 20 seconds showing the sentence, then the game.
 6. **Tell three groups three different things.** Board-game players: *play your house rule tonight*. People who use coding agents: *one sentence to a playable game*. The Lean and SpecsCore communities: *a small rule with a proof you can play*.
 7. **Run a house-rule challenge.** One theme, a fixed closing date and the winner on the shelf.
 
-Watch one number for each goal. For the game: extensions played by someone other than their author. For SpecsCore: extension creators who later use it in a repository that is not a Hextlers extension. Count from public repositories where possible, and otherwise only within the consent rules of the site and the [SpecsCore telemetry policy](https://specscore.md/cli/telemetry).
+Watch one number for each goal. For the game: creators whose extension was played by a friend. For SpecsCore: creators who later chose it for other work. Neither can be read from public repositories, because a repository does not show who played or why someone picked a tool. Ask instead, through friend playtests and a short follow-up with creators who agree to it. Public repository counts are supporting evidence only.
 
 ### How it promotes SpecsCore
 
@@ -263,7 +276,7 @@ Watch one number for each goal. For the game: extensions played by someone other
 | Agreeing on the rule | The examples the agent shows for a yes *are* the SpecsCore acceptance criteria. The brief says so in one sentence, so the creator learns that they have just reviewed a specification. |
 | A failed check | The message names the example that broke: *Example 2 says the four-for-one trade still works. Your rule blocks it.* |
 | Game setup | **How this rule works** shows those same examples, with a link to the full specification. |
-| The new repository | A small line in the README: *Rule specified with SpecsCore, proved in Lean.* The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
+| The new repository | A small line in the README: *Rule specified with SpecsCore*, with the state of the proofs beside it. The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
 | After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
 | Tutorials | Each has three parts: *Make it*, *Look inside* and *Why it is done this way*. The last one shows a mistake that the specification or the proof caught. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
 
@@ -271,26 +284,27 @@ Watch one number for each goal. For the game: extensions played by someone other
 - The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
 - Mention another Sneat Dev tool only where this work really uses it. A list of our products in every creator's repository would look like advertising, and people would delete it.
 - Creators may remove the README line. The specification stays because the checks use it.
-- The SpecsCore marketplace lists the Hextlers skill as a worked example, which also brings its users to the game.
+- Later, the SpecsCore marketplace can list the Hextlers skill as a worked example, which also brings its users to the game.
 
-### SpecsCore Studio: not yet
+### SpecsCore Studio: improve first, then link
 
 > Specs Core Studio is a bit left behind. Don't promote it yet.
 
-Creators and players see no Studio links for now. The `specscore` checks add a row of Studio links to every specification and fail without it, so the starter template sets `studio: null` in `specscore.yaml`. A test with version 0.68.1 passed with the links removed. Extensions already published keep theirs until the owner decides otherwise.
+> Let's improve Studio to make it usable for our use case
 
-**Studio could be useful in one place first: a readable page for one rule.** GitHub shows the specification, the Starlark rule and the Lean model as three separate files. Studio could show each example beside the code that plays it and the proof that covers it, with the result of the latest check. That is the clearest way to teach why this method works, and GitHub cannot do it. Editing in the browser comes later, because agents already cover it.
+Creators and players see no Studio links until it is ready. The `specscore` checks add a row of Studio links to every specification and fail without it, so the starter template sets `studio: null` in `specscore.yaml`. A test with version 0.68.1 passed with the links removed.
 
-| Needed before we link to it | Today |
-| --- | --- |
-| A public specification opens without signing in | Farm's page asks for a GitHub sign-in (checked on 2026-12-28) |
-| It keeps working when many visitors arrive | Specifications are read through GitHub's interface, which limits visitors who are not signed in. Read public files directly instead, as the app already does for pictures. |
-| Each example sits beside its code and proof | Not built. The `specscore:implements` and `specscore:formalizes` comments already contain the connections. |
-| The page shows the version being played | A link must accept a commit or version, matching the play link |
-| It reads well on a phone and has a **Play** button | Not checked |
-| The Explore, Edit, Ask and Request change links do what they say | Not checked |
+**Studio's job here is a readable page for one rule.** GitHub shows the specification, the Starlark rule and the Lean model as three separate files. Studio can show each requirement beside the code that plays it and the proof that covers it. That is the clearest way to teach why this method works, and GitHub cannot do it. Editing in the browser comes later, because agents already cover it.
 
-When all six work for Farm and one community extension, link to Studio from *How this rule works* and the tutorials, and remove the `studio: null` setting from the template. Until then this work does not hold up anything else here.
+It is ready to link from *How this rule works* and the tutorials when, for Farm and one community extension:
+
+1. a public specification opens without signing in, and keeps opening when many people arrive;
+2. each requirement sits beside its code, proof and tests;
+3. a link can fix the version, and the page says which one it shows;
+4. it reads well on a phone, with a **Play** button once play links exist;
+5. Explore, Edit, Ask and Request change do what they say.
+
+Work happens in the `specscore-studio-app` repository. Nothing else here waits for it.
 
 ## Alternatives Considered
 
@@ -303,15 +317,15 @@ When all six work for Farm and one community extension, link to Studio from *How
 
 ## MVP Scope
 
-One person with a coding agent turns one sentence into a public repository, and a friend opens its link and plays. Work in this order, each step useful alone:
+**Storm Ports, all the way through.** One person with a coding agent turns that sentence into a public repository, and a friend opens its link on a phone and plays. Everything the journey needs is built for this one rule first:
 
-1. **Open rules.** The interface above, with Farm, Iron World and tutorials 1 to 4 running through it, bots that accept unfamiliar actions, and several bots at one table.
+1. **Open rules.** The parts of the interface that Storm Ports needs, with Farm and Iron World moved onto it, and several bots at one table.
 2. **The tool.** `new`, `check` and `play` with several extensions and bots from folders and repositories, and an installable release.
-3. **The game page.** Generic pieces, refusal reasons, drafts and shared links with previews. This page is in the private `hextlers-cloud` repository.
-4. **The front door.** Skill, `publish`, starter template, Create page, agent page, tutorial pages and *How it works*.
-5. **Launch.** The shelf, clips, posts, challenge and the SpecsCore tutorial.
+3. **Safe loading.** The worker, the limits and the hostile tests above. Shared links stay off until these pass.
+4. **The game page.** Refusal reasons, drafts and shared links with previews. This page is in the private `hextlers-cloud` repository.
+5. **The front door.** Skill, `publish`, starter template, Create page, agent page, the Storm Ports tutorial and *How it works*.
 
-Test the whole journey with a fresh computer, a new GitHub account and a second person's phone before launch.
+Test the whole journey with a fresh computer, a new GitHub account and a second person's phone. Then open the second group of tutorials, then the third. Announce widely after the second group, when people can make rules that are really different.
 
 ## Not Doing (and Why)
 
@@ -327,10 +341,10 @@ Test the whole journey with a fresh computer, a new GitHub account and a second 
 |------|------------|-----------------|
 | Must-be-true | An agent can write a correct rule from one sentence. | Give the skill 20 house rules collected from players. Seek 15 playable without a person editing files, and record why the others failed. |
 | Must-be-true | People will create a public repository to share a rule. | Watch five people outside the project. Seek three who publish and send the link. |
-| Must-be-true | Hostile rules cannot freeze, crash or alter the page. | Attack the loader with endless loops, huge values and text containing HTML before links go live. |
-| Should-be-true | Independent extensions combine sensibly. | Play bot games for every pair of tutorials and read the failures. |
+| Must-be-true | Hostile extensions cannot freeze, crash, alter or spy on the game. | Attack it with endless loops, huge values, broken archives, HTML in every text field and attempts to show hidden cards. Shared links wait for this. |
+| Should-be-true | Independent extensions combine sensibly. | Play bot games for every pair of tutorials. Each pair must finish normally or be refused at the start. |
 | Should-be-true | GitHub serves archives reliably without a token. | Measure refusals under expected load. Keep recent copies by commit. |
-| Should-be-true | Making a rule leads people to SpecsCore for other work. | Ask the first 20 creators a month later, and look for `specscore.yaml` in their other public repositories. |
+| Should-be-true | Making a rule leads people to SpecsCore for other work. | Ask the first 20 creators who agree to a follow-up, a month later. |
 | Might-be-true | Friends make their own version. | Count new repositories that credit an earlier extension. |
 
 These targets are proposals. No demand has been shown yet.
@@ -339,8 +353,8 @@ These targets are proposals. No demand has been shown yet.
 
 - **New Features this would create:** extension interface, extension tool, shared extension links, creator skill and tutorials.
 - **Existing Features affected:** [Pack composition](../features/rule-composition/README.md), [public extension ownership](../features/public-extensions/README.md), [bots](../features/bots/README.md), [Scout](../features/scout/README.md), [Farm](../features/farm/README.md), [Iron World](../features/iron-world/README.md), [progress cards](../features/progress-cards/README.md) and [local match](../features/local-match/README.md).
-- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. For the second goal, the SpecsCore site and marketplace. Nothing here waits for SpecsCore Studio.
-- **Earlier decision narrowed:** decision D25 in the game repository says to finish conflict declarations and automatic pair testing before accepting outside extensions. That stays true for official packs. Links to community extensions rely on the combination rules above and a clear label instead.
+- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`.
+- **Earlier decision narrowed:** decision D25 in the game repository asks for conflict declarations and automatic pair testing before accepting outside extensions. Declarations are required here for every extension. Pair testing stays required for official packs and our tutorials. We cannot test every pair of strangers' extensions, so an untested combination says so.
 
 ## Open Questions
 
