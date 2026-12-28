@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/sneat-games/hextlers/packs"
@@ -54,5 +56,55 @@ func TestCardConformanceCommand(t *testing.T) {
 	var report packs.CardConformance
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil || report.Pack != "rain-signals" || report.Cases != 3 || report.CardPhases != 2 {
 		t.Fatal(out.String(), err)
+	}
+}
+
+func TestCLIEntry(t *testing.T) {
+	stderr, err := os.CreateTemp(t.TempDir(), "stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stderr.Close()
+	args, originalStderr, originalExit := os.Args, os.Stderr, exit
+	t.Cleanup(func() { os.Args, os.Stderr, exit = args, originalStderr, originalExit })
+	os.Args, os.Stderr = []string{"hextler"}, stderr
+	status := 0
+	exit = func(code int) { status = code }
+	main()
+	diagnostic, err := os.ReadFile(stderr.Name())
+	if err != nil || status != 1 || !strings.HasPrefix(string(diagnostic), "hextler: usage: hextler ") {
+		t.Fatalf("exit %d, stderr %q, read error %v", status, diagnostic, err)
+	}
+}
+
+func TestRuleCommands(t *testing.T) {
+	t.Chdir("../..")
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		want    string
+		failure bool
+	}{
+		{"compose", []string{"compose"}, "conquestor", false},
+		{"validate default", []string{"validate"}, `"cases":72`, false},
+		{"validate all", []string{"validate", "all"}, `"attack":`, false},
+		{"validate selected", []string{"validate", "develop"}, `"cases":168`, false},
+		{"discover", []string{"discover", "attack", "3", "city", "adjacent", "enemy", "ready"}, `"available":true`, false},
+		{"execute", []string{"attack", "3", "city", "adjacent", "enemy", "ready"}, `"decision":"declared"`, false},
+		{"unknown action", []string{"unavailable"}, `unknown action "unavailable"`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			err := run(tc.args, &out)
+			if tc.failure {
+				if err == nil || !strings.Contains(err.Error(), tc.want) || out.Len() != 0 {
+					t.Fatalf("error %v, output %q", err, out.String())
+				}
+				return
+			}
+			if err != nil || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), tc.want) {
+				t.Fatalf("error %v, output %q", err, out.String())
+			}
+		})
 	}
 }
