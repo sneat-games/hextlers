@@ -214,12 +214,12 @@ Watch one number for each goal. For the game: extensions played by someone other
 | --- | --- |
 | Agreeing on the rule | The examples the agent shows for a yes *are* the SpecsCore acceptance criteria. The creator has reviewed a specification without being told to learn one. |
 | A failed check | The message names the example that broke: *Example 2 says the four-for-one trade still works. Your rule blocks it.* |
-| Game setup | **How this rule works** shows those same examples, with a link to the full specification in SpecsCore Studio. |
+| Game setup | **How this rule works** shows those same examples, with a link to the full specification. |
 | The new repository | A small line in the README: *Rule specified with SpecsCore, proved in Lean.* The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
 | After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
 | Tutorials | Each has a short part called *What the specification did for us*. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
 
-- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Check that Studio shows a public specification without signing in before linking players to it.
+- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Today [SpecsCore Studio](https://specscore.studio) asks for a GitHub sign-in even for a public specification (checked with Farm on 2026-12-28). Link to the specification on GitHub until Studio shows public ones to everyone. That change matters more to the second goal than any badge.
 - The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
 - Mention another Sneat Dev tool only where this work really uses it. A list of our products in every creator's repository would look like advertising, and people would delete it.
 - Creators may remove the README line. The specification stays because the checks use it.
@@ -272,7 +272,7 @@ These targets are proposals. No demand has been shown yet.
 
 - **New Features this would create:** extension interface, extension tool, shared extension links, creator skill and tutorials.
 - **Existing Features affected:** [Pack composition](../features/rule-composition/README.md), [public extension ownership](../features/public-extensions/README.md), [bots](../features/bots/README.md), [Scout](../features/scout/README.md), [Farm](../features/farm/README.md), [Iron World](../features/iron-world/README.md), [progress cards](../features/progress-cards/README.md) and [local match](../features/local-match/README.md).
-- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. The SpecsCore site, Studio and marketplace for the second goal.
+- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. For the second goal, the SpecsCore site and marketplace, and SpecsCore Studio showing public specifications without a sign-in.
 - **Earlier decision narrowed:** decision D25 in the game repository says to finish conflict declarations and automatic pair testing before accepting outside extensions. That stays true for official packs. Links to community extensions rely on the combination rules above and a clear label instead.
 
 ## Open Questions
