@@ -180,7 +180,7 @@ Each tutorial is one short page and one small public repository with a Play butt
 | **First** | Forbid a move | *Storm Ports.* After a seven, ports close for the rest of the turn. The normal four-for-one trade and a merchant's rate still work, because neither is a port. | Partly. The trade can be refused, but the port price still shows and no reason is given. |
 | **Second** | Change a price | Roads cost one wood less after your fifth road. | Partly. An add-on can set prices only at the start. |
 | | Change an existing rule | Nobody can be robbed twice in a row. If only one player could be robbed and they were last, nobody is. | No. Robber choices never ask extensions. |
-| | Pay a bonus | After a double, everyone chooses one resource. | No. Only the Guilds & Knights pack can ask other players to choose. |
+| | Pay a bonus | After a double, everyone chooses one resource. | No. Only the built-in packs can ask other players to choose. |
 | | Write a bot | A bot that never trades with the leader. | No. Scout is the only bot, and the trade view has no scores. |
 | **Third** | Add a building | A watchtower on a road keeps the robber off the two tiles beside it. | No. Only Farm can add one. |
 | | Add a piece that stands on a tile | A merchant on a tile gives its owner two-for-one trades in that resource. | Only as a built-in Guilds & Knights card. |
