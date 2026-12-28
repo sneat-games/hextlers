@@ -1,0 +1,158 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/sneat-games/hextlers/match"
+	"github.com/sneat-games/hextlers/packs"
+)
+
+func local(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	command := args[0]
+	f := flag.NewFlagSet(command, flag.ContinueOnError)
+	f.SetOutput(out)
+	seats := f.Int("seats", 2, "total seats (2–4)")
+	mode := f.String("mode", "standard", "standard or expansion")
+	goal := f.Int("goal", 0, "points to win (4–30, zero for preset)")
+	var address, dir string
+	var seed uint64
+	var humans, limit int
+	if command == "serve" {
+		f.StringVar(&address, "listen", "127.0.0.1:8080", "local address")
+		f.IntVar(&humans, "humans", 2, "players to wait for before starting")
+	} else {
+		f.Uint64Var(&seed, "seed", 1, "repeatable game seed")
+		f.IntVar(&limit, "limit", 2000, "maximum decisions")
+		if command == "simulate" {
+			f.StringVar(&dir, "extension", "", "trusted pack directory (executes Lean)")
+		}
+	}
+	if err := f.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	badSeats := *seats < 2 || *seats > 4 || command == "serve" && (humans < 1 || humans > *seats)
+	badLimit := command != "serve" && (limit < 1 || limit > 100000)
+	if f.NArg() != 0 || badSeats || badLimit {
+		return fmt.Errorf("check %s -help for valid arguments", command)
+	}
+	if *goal == 0 {
+		*goal = 10
+		if *mode == "expansion" {
+			*goal = 13
+		}
+	}
+	var entropy [32]byte
+	binary.LittleEndian.PutUint64(entropy[:], seed)
+	if command == "serve" {
+		rand.Read(entropy[:])
+	}
+	selection, err := packs.Compose("standard,cities-and-knights")
+	var validation packs.Report
+	if dir != "" {
+		selection, validation, err = packs.CheckLocal(dir)
+	}
+	if err != nil {
+		return err
+	}
+	table, err := match.OpenTable(selection, *mode, *seats, *goal, entropy)
+	if err != nil {
+		return err
+	}
+	if command == "serve" {
+		return serve(ctx, address, newRoom(table, humans), out)
+	}
+	result := struct {
+		Seed             uint64
+		Decisions, Limit int
+		Packs            []packs.Pin
+		Validation       packs.Report
+		Winner           int
+		Score            []int
+	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
+	scanner := bufio.NewScanner(in)
+	for result.Decisions < limit && table.View(0).Won == 0 {
+		if command == "play" {
+			seat := table.Awaiting(1)
+			if seat == 0 {
+				seat = table.View(0).P
+			}
+			if seat == 1 {
+				err = prompt(table, scanner, out)
+			} else {
+				err = table.ScoutTrade(seat)
+			}
+		} else {
+			err = table.Scout()
+		}
+		if err != nil {
+			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
+		}
+		result.Decisions++
+	}
+	v := table.View(0)
+	result.Winner, result.Score = v.Won, v.Score
+	return json.NewEncoder(out).Encode(result)
+}
+
+func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
+	v := table.View(1)
+	fmt.Fprintf(out, "Turn %d · seat 1 · goal %d · scores %v · hand totals %v · dice %v\n", v.Turn, v.Goal, v.Score[1:], v.HandTotals[1:], v.Dice)
+	fmt.Fprintf(out, "Wood stone brick iron grain wool %v · goods %v · cards %v\n", v.Hand, v.Goods, v.ProgressCards)
+	fmt.Fprintf(out, "Acting seat %d · phase %q · merchant %d (seat %d) · played %q · revealed %v\n", v.P, v.Phase, v.Merchant, v.MerchantSeat, v.ProgressPlayed, v.Revealed)
+	if v.Market.Open || v.Market.Offer != nil {
+		fmt.Fprint(out, "Market (trade JSON) ")
+		_ = json.NewEncoder(out).Encode(v.Market)
+	}
+	for i, move := range v.Menu {
+		fmt.Fprintf(out, "%d %s\n", i, move)
+	}
+	for {
+		fmt.Fprint(out, "Choose a number, trade, board, scout or quit > ")
+		if !scanner.Scan() {
+			return errors.New("input ended before a choice")
+		}
+		input := strings.TrimSpace(scanner.Text())
+		if raw, ok := strings.CutPrefix(input, "trade "); ok {
+			var c match.Trade
+			if len(raw) <= 1024 && jsonv2.Unmarshal([]byte(raw), &c, jsonv2.RejectUnknownMembers(true)) == nil && table.Trade(1, c) == nil {
+				return nil
+			}
+			fmt.Fprintln(out, "Trade unavailable.")
+			continue
+		}
+		switch input {
+		case "board":
+			for i, terrain := range v.Terrain {
+				fmt.Fprintf(out, "Tile %d · resource %d · roll %d · sites %v\n", i, terrain[0], terrain[1], v.Tiles[i])
+			}
+			fmt.Fprintf(out, "Robber %d · roads %v\n", v.Robber, v.Roads)
+			for i, site := range v.Sites {
+				fmt.Fprintf(out, "%d %s\n", i, site)
+			}
+		case "scout":
+			return table.ScoutTrade(1)
+		case "quit":
+			return errors.New("game abandoned")
+		default:
+			i, err := strconv.Atoi(input)
+			if err == nil && i >= 0 && i < len(v.Menu) {
+				return table.Step(i)
+			}
+			fmt.Fprintln(out, "That choice is unavailable.")
+		}
+	}
+}

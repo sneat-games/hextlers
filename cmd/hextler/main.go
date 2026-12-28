@@ -1,7 +1,8 @@
-// Command hextler composes trusted built-in packs and checks their models.
+// Command hextler plays local matches and checks trusted rule packs.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,6 +22,12 @@ func main() {
 }
 
 func run(args []string, w io.Writer) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "play", "simulate", "serve":
+			return local(context.Background(), args, os.Stdin, w)
+		}
+	}
 	if len(args) > 0 && args[0] == "test-cards" {
 		if len(args) != 3 {
 			return fmt.Errorf("usage: hextler test-cards PACK_DIRECTORY CASES.json")
@@ -65,7 +72,7 @@ func run(args []string, w io.Writer) error {
 	case len(args) > 0:
 		result, err = s.Execute(args[0], args[1:])
 	default:
-		return fmt.Errorf("usage: hextler lint-cards PACK_DIRECTORY | test-cards PACK_DIRECTORY CASES.json | [--packs=ID,...] compose | validate [ACTION|all] | [discover] ACTION FACTS... SLOT")
+		return fmt.Errorf("usage: hextler play | simulate | serve | lint-cards PACK_DIRECTORY | test-cards PACK_DIRECTORY CASES.json | [--packs=ID,...] compose | validate [ACTION|all] | [discover] ACTION FACTS... SLOT")
 	}
 	if err != nil {
 		return err

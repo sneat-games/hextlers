@@ -33,6 +33,10 @@ func (s Selection) Validate(action string) (Report, error) {
 	if err := s.checkSources(os.DirFS("packs")); err != nil {
 		return Report{}, err
 	}
+	return s.validateModel(b, false)
+}
+
+func (s Selection) validateModel(b binding, local bool) (Report, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	version, err := exec.CommandContext(ctx, "lean", "--version").CombinedOutput()
@@ -42,7 +46,13 @@ func (s Selection) Validate(action string) (Report, error) {
 	if !strings.HasPrefix(string(version), "Lean (version 4.36.0,") {
 		return Report{}, fmt.Errorf("expected Lean 4.36.0, got %s", version)
 	}
-	rows, err := exec.CommandContext(ctx, "lean", "-DwarningAsError=true", "--run", "packs/"+b.modelPath).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "lean", "-DwarningAsError=true", "--run", "packs/"+b.modelPath)
+	if local {
+		// Compare the bytes we fingerprinted, even if the source tree changes.
+		cmd = exec.CommandContext(ctx, "lean", "-DwarningAsError=true", "--stdin", "--run", b.modelPath)
+		cmd.Stdin = strings.NewReader(s.files[b.modelPath])
+	}
+	rows, err := cmd.CombinedOutput()
 	if err != nil {
 		return Report{}, fmt.Errorf("failed Lean check: %w: %s", err, rows)
 	}
