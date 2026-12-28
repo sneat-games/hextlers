@@ -28,6 +28,9 @@ func EmbeddedStandardBundle() StandardBundle {
 func standardBundle(sel catalogue) StandardBundle {
 	std, _ := sel.Program("standard")
 	dev, ok := sel.Program("develop")
+	if std == preRobberStandard && dev == preRobberDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preRobberCards {
+		return PreRobberStandardBundle()
+	}
 	if std == legacyStandard && dev == legacyDevelopment && ok == legacyDevelopmentOK {
 		return LegacyStandardBundle()
 	}

@@ -41,6 +41,26 @@ The offline declaration checker inspects only literals. A separate conformance c
 
 The [isolated author example](../../../cmd/hextler/testdata/rain-signals/manifest.json) declares three Cloud Call copies for the action phase and one Clear Skies copy before rolling. Given a ready slot and the matching phase, the example signals the selected card, emits one `weather.signalled` event and increments `weather.signals` once. Reject other phases without consuming the slot. A spent slot stays spent. This fixture models permission only and never enters a match.
 
+#### REQ: city-decks
+
+The placed Guilds & Knights profile uses three decks of 18 cards each. The [built-in manifest](../../../packs/cities-and-knights/manifest.json) lists 10 Science, nine Politics and six Trade types. The runtime catalogue must match the selected manifest in order, name, deck, quantity and timing. A compatible replacement supplies its own declarations and fulfills the same [composition contract](../rule-composition/README.md).
+
+The seventh start argument supplies three independent permutations of the integers 0–17 in Science, Politics and Trade order. Resolve each integer against the corresponding manifest deck expanded by copy count. Reject incomplete, repeated or out-of-range entries and check that the resulting stacks match the supplied orders. Earlier start shapes retain their original semantics when run with their pinned rules, including [Emergency Timber](../local-match/README.md#req-timber) in the earlier expansion.
+
+On a matching improvement event, check living seats clockwise from the roller. Each seat with a positive level on the matching track and a red face no higher than its level plus one draws from the top of that deck if a card remains. In a successful defence, tied leading contributors choose an available deck in seat order starting with the roller and use the same draw path. Complete the queued awards and mandatory decisions before production and ordinary seven discards.
+
+#### REQ: city-hand
+
+Every physical card belongs to a deck, an unrevealed hand or a revealed score pile. Reveal and score an on-draw point immediately, including when a seat draws outside its own turn. Revealed cards remain public and do not count toward the cap of four unrevealed cards. They cannot be discarded or stolen. A nonactive seat resolves an excess before the queued event continues. The roller can play or discard down to four through the end of the action phase.
+
+Return played and discarded cards face down to the bottom of their original decks. An eliminated seat returns its unrevealed cards and no longer scores the revealed cards that remain in the public record. Test victory after all queued decisions finish and the roller is restored. A terminal event skips production and ordinary discards.
+
+The pre-roll window lasts five seconds. Choice zero continues to the roll. The eligible dice-selection card sets the effective white and red faces while preserving the event face. Effective red determines award eligibility. Effective white and red determine production. Any number of eligible action cards may be played, including cards drawn that turn. A refused or repeated play consumes no card.
+
+#### REQ: city-effects
+
+The [provider rules](../../../packs/cities-and-knights/develop.star) define each card's actions and its exceptions to ordinary play. Use the existing build, supply, resource exchange, route, robber and knight rules when a card delegates those decisions. Catchment and Quarry Charter award at most the eligible terrain count and at most the amount that brings all players' holdings of the claimed resource to 19. Turn modifiers expire on handover. Bind every choice to the currently authorized seat and menu. Suspend ordinary actions during a dedicated decision and resume the interrupted turn or event once. Return only the identities and options authorized for that seat when a caller presents a decision.
+
 ## Dependencies
 
 - rule-composition
@@ -58,6 +78,18 @@ The [isolated author example](../../../cmd/hextler/testdata/rain-signals/manifes
 ### AC: rain-signal
 
 **Given** both example cards, **when** checking both phases and both slot states, **then** Lean and Starlark outcomes agree in all eight cases. Only two succeed. Changing a declared phase or allowing the wrong phase must fail the example check.
+
+### AC: city-decks
+
+**Given** a fresh expansion and pinned deck orders, **when** checking setup and awards, **then** validate all 54 copies, the declared orders, event eligibility, an empty deck and a defence reward. Refuse malformed orders and a mismatched runtime catalogue. Restoring an earlier compatible expansion preserves its original rules and does not enable the Standard robber.
+
+### AC: city-hand
+
+**Given** an on-draw point, an ordinary progress card and a full hand, **when** resolving draws, plays and overflow, **then** verified outcomes preserve all physical copies, score immediate reveals and return only unrevealed cards to decks. Include continued play after a nonactive reveal, end-turn overflow and elimination. Evaluate a terminal queued event only after the remaining awards and decisions.
+
+### AC: city-effects
+
+**Given** a card declared by the selected provider, **when** checking the effect and advancing the match, **then** provider conformance covers the applicable state transitions and receives only the phase's authorized reads. Refuse an ineligible play, a choice from another seat and a repeated action without consuming a card.
 
 ## Open Questions
 
