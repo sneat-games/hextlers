@@ -156,7 +156,7 @@ Farm and Iron World move to this same interface. If official packs kept a privat
 
 ### Tutorials define what must work
 
-Each tutorial is one short page and one small public repository with a Play button. It starts with the sentence to paste, shows the finished rule, then explains the files. The interface is ready when all of them work without special handling, so they are its acceptance tests.
+Each tutorial is one short page and one small public repository with a Play button. It starts with the sentence to paste and the finished game. The files and the reasons come after that, for those who want them. The interface is ready when all of them work without special handling, so they are its acceptance tests.
 
 | # | Tutorial | Example rule | Works today |
 | --- | --- | --- | --- |
@@ -173,6 +173,34 @@ Each tutorial is one short page and one small public repository with a Play butt
 
 Release 1 to 4 first. They cover changing, blocking, replacing and rewarding. Then 10, then 5 and 6, then 7, 8 and 9. Factions already have [their own contribution guide](https://github.com/sneat-games/hextlers-ext-factions).
 
+### Learning how it works
+
+> it should be possible to create extension without knowing how it works but we probably should give links and ideas on how this works and educate how it is done and why it's done in this specific way
+
+**Nothing has to be learned first, and everything can be looked into later.** A creator chooses how deep to go:
+
+| Depth | Where | What it gives |
+| --- | --- | --- |
+| None | The conversation | Plain words and a game to play. No terms such as Lean, Starlark or manifest. |
+| One line | While the agent works | What it is doing and why, with a link. *I'm playing 200 bot games, because a rule can look right and still get a game stuck.* |
+| Their own rule, explained | `HOW-IT-WORKS.md` in the new repository | The agent follows this creator's rule from the sentence to the examples, code, proof and bot games, naming the real files. |
+| The idea behind it | **How it works** on hextlers.com, linked from the Create page, every tutorial and *How this rule works* in the game | One rule followed through every step, with the reasons below and links to learn SpecsCore, Starlark and Lean properly. |
+
+Saying *explain more* or *just build it* changes how much the agent explains. It never tests people or makes them read before they play.
+
+The reasons to teach, each with an example from a real rule:
+
+| What we do | Why |
+| --- | --- |
+| Agree on examples before writing code | "Ports close after a seven" does not say whether the four-for-one trade closes too. It is cheaper to notice that in a sentence than in a finished game. |
+| Write the rule in Starlark | It can only decide things about the game. It cannot read files or use the network, so a friend can safely open a stranger's rule. |
+| Describe it a second time in Lean | One person or agent writing one version can be wrong without noticing. Two separate versions that disagree show the mistake. Lean can also prove a statement for every case in its model, where a test tries only some. |
+| Compare the two versions | A proof is about the Lean model, not the code that runs. The comparison connects them for the listed cases. We say this openly, because "proved" is easily read as "has no bugs". |
+| Play bot games | Proofs do not show whether a rule is fun, fair or makes games endless. |
+| Return effects instead of changing the table | Rules from people who never met can then work at the same table. |
+| Publish in a public repository | Anyone can read the rule they are playing, improve it and credit its author. |
+| Fix the exact version in a match | A saved game must not change because an author edited the rule later. |
+
 ### Skills
 
 **Install one skill, `hextlers`, kept in `skills/hextlers/` in this repository.** People say "make me a Hextlers rule", not "run the Lean step", and one skill gives one thing to install and update. It opens a short guide only when it needs one:
@@ -185,6 +213,7 @@ Release 1 to 4 first. They cover changing, blocking, replacing and rewarding. Th
 | Play and balance | Opening the game, running bot games, explaining the numbers |
 | Publish and share | Repository, link and message, always with a yes first |
 | Write a bot | A bot instead of a rule |
+| Explain | Answering *how* and *why* at the depth the person asked for, using their own rule |
 
 If a rule cannot be made yet, the skill offers to open an issue that describes it. Those issues decide what the interface opens next.
 
@@ -217,7 +246,7 @@ Watch one number for each goal. For the game: extensions played by someone other
 | Game setup | **How this rule works** shows those same examples, with a link to the full specification. |
 | The new repository | A small line in the README: *Rule specified with SpecsCore, proved in Lean.* The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
 | After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
-| Tutorials | Each has a short part called *What the specification did for us*. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
+| Tutorials | Each has three parts: *Make it*, *Look inside* and *Why it is done this way*. The last one shows a mistake that the specification or the proof caught. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
 
 - **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Today [SpecsCore Studio](https://specscore.studio) asks for a GitHub sign-in even for a public specification (checked with Farm on 2026-12-28). Link to the specification on GitHub until Studio shows public ones to everyone. That change matters more to the second goal than any badge.
 - The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
@@ -241,7 +270,7 @@ One person with a coding agent turns one sentence into a public repository, and 
 1. **Open rules.** The interface above, with Farm, Iron World and tutorials 1 to 4 running through it, bots that accept unfamiliar actions, and several bots at one table.
 2. **The tool.** `new`, `check` and `play` with several extensions and bots from folders and repositories, and an installable release.
 3. **The game page.** Generic pieces, refusal reasons, drafts and shared links with previews. This page is in the private `hextlers-cloud` repository.
-4. **The front door.** Skill, `publish`, starter template, Create page, agent page and tutorial pages.
+4. **The front door.** Skill, `publish`, starter template, Create page, agent page, tutorial pages and *How it works*.
 5. **Launch.** The shelf, clips, posts, challenge and the SpecsCore tutorial.
 
 Test the whole journey with a fresh computer, a new GitHub account and a second person's phone before launch.
