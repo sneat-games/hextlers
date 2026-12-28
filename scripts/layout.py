@@ -122,6 +122,8 @@ spec/features/trading/README.md
 spec/features/trading/Trading.lean
 spec/features/trading/trading.star
 spec/features/trading/trading_test.go
+spec/ideas/README.md
+spec/ideas/community-extensions.md
 specscore.yaml
 """.splitlines())
 MODULES = {"go.starlark.net"}

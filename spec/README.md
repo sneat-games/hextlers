@@ -7,6 +7,7 @@ SpecsCore-formatted specifications for this project.
 | Directory | Purpose |
 |---|---|
 | [`features/`](features/README.md) | Feature specifications — one per sub-system |
+| [`ideas/`](ideas/README.md) | Proposals that are not specified yet |
 
 ## Open Questions
 
