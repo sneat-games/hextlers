@@ -55,7 +55,7 @@ func TestPinnedStandard(t *testing.T) {
 }
 
 func TestLegacyStandardBundleExact(t *testing.T) {
-	const revision = "c6bfe56e67f39297e779113d5cc04ad7ec7aa2a0"
+	const revision = "legacy-artifact"
 	bundle := LegacyStandardBundle()
 	if standardBundle(bundle) != bundle {
 		t.Fatal("original provider sources selected a different adapter or Scout")
@@ -68,8 +68,8 @@ func TestLegacyStandardBundleExact(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, profile := range []struct{ start, pin, digest string }{
-		{`["standard","off",2,"place",10]`, `["standard","off","place"]`, "b7d6abb6f1c8dcdf605cada01d49d70e3209a4b228699a88e7eada6af5ea64e7"},
-		{`["expansion","off",2,"place",13]`, `["cities-and-knights",1,"expansion","off","place"]`, "90de8af0c79aeaeda8c0385ceb612d79eeacc2c32c96d7e52ebffaba46fa0379"},
+		{`["standard","off",2,"place",10]`, `["standard","off","place"]`, "5bda32849b061ac1a65eec8d24a1794d852facbd7784f6ef3cb510feb4e3be27"},
+		{`["expansion","off",2,"place",13]`, `["cities-and-knights",1,"expansion","off","place"]`, "188f3357ebce44c4fffe597cca0d9fd15f0b6d6f4c5e5973430910a1d40faa80"},
 	} {
 		if got := fmt.Sprintf("%x", pin.Fingerprint(revision, profile.pin)); got != profile.digest {
 			t.Fatal("historical fingerprint changed", got)

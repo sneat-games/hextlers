@@ -21,6 +21,7 @@ type Session struct {
 	runner         starlark.Callable
 	state          starlark.String
 	progress       bool
+	robber         bool
 	progressSource [2]string
 	progressDecks  [3][]int
 }
@@ -28,6 +29,10 @@ type Session struct {
 // SupportsProgress reports whether the selected turn, development and Scout
 // rules can run the optional seven-argument placed expansion profile.
 func (s Session) SupportsProgress() bool { return s.progress }
+
+// SupportsRobber reports whether the selected Standard pack accepts the
+// placed robber profile. It does not enable progress cards.
+func (s Session) SupportsRobber() bool { return s.robber }
 
 // ProgressSource identifies the selected development source and its manifest.
 // Clients may use these immutable digests to select matching help text.
@@ -117,7 +122,7 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	extraProviders := starlark.NewList(extras)
 	extraProviders.Freeze()
 	globals["extras"] = extraProviders
-	var progressTurns bool
+	var progressTurns, robberTurns bool
 	var progress *starlark.Function
 	var cardTargets *starlark.Function
 	var progressPips *starlark.Function
@@ -147,6 +152,7 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 			globals[name] = code[fn]
 		}
 		if mod.name == "standard" {
+			_, robberTurns = code["robber_step"].(*starlark.Function)
 			_, turnHook := code["progress_step"].(*starlark.Function)
 			progressTurns = exposeActionPrice(globals, code) && turnHook
 		}
@@ -174,6 +180,7 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 			globals["progress_pips"] = progressPips
 		}
 	}
+	globals["robber_enabled"] = starlark.Bool(robberTurns && supportsProgressScout(globals["choose"]))
 	adapter, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread(100000), "adapter", adapterScript, globals)
 	if err != nil {
 		return nil, err
@@ -182,7 +189,7 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	if !ok {
 		return nil, fmt.Errorf("missing callable adapter.invoke")
 	}
-	session := &Session{runner: invoke, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
+	session := &Session{runner: invoke, robber: globals["robber_enabled"] == starlark.True && adapter["robber_profile"] == starlark.True, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
 	if session.progress {
 		catalog, err := session.Run("progress-catalog", "null")
 		if err != nil || !policy.MatchesCatalog(catalog) {
@@ -240,6 +247,7 @@ const bridge = `
 def scoped_progress(state, op, arg):
     return bound_city_progress(state, op, arg)
 
+robber_profile = robber_enabled
 progress_enabled = bound_city_progress != None
 city = dict({"event": city_event, "setup": city_setup, "produce": city_produce, "offers": city_offers,
              "permit": city_permit, "apply": city_apply, "limit": city_limit, "reconcile": city_reconcile},
@@ -342,7 +350,10 @@ def invoke(raw, op, data):
     if op == "start":
         if type(arg) != "list" or len(arg) not in [2,3,4,5,6,7] or (arg[1] == "on") != combat:
             fail("bad profile")
-        if len(arg) == 7 and not progress_enabled:
+        if len(arg) == 7 and arg[6] == "robber":
+            if not robber_profile or arg[0] != "standard":
+                fail("robber requires compatible Standard rules")
+        elif len(arg) == 7 and not progress_enabled:
             fail("progress requires compatible turn, development and Scout providers")
     updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city)
     for ext in extras:
@@ -355,7 +366,7 @@ def invoke(raw, op, data):
         # Preview only current, legal farm offers. Reuse the same provider
         # selection as apply, without changing the order or its arguments.
         updated["farmOffers"] = {str(m[1]): ext["first_city"](updated, m[1], updated["p"]) for m in updated["menu"] if m[0] == "farm"}
-    if op == "start" and len(arg) == 7:
+    if op == "start" and len(arg) == 7 and arg[6] != "robber":
         number_tiles(updated)
     return json.encode(updated)
 ` + quoteBridge
