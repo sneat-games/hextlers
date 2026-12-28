@@ -1,0 +1,62 @@
+{
+  "cities-and-knights": {
+    "commit": "2266771884e710385200e6673d294192a65d852a",
+    "repository": "sneat-games/hextlers-ext-cities-and-knights",
+    "sha256": {
+      "pack/Develop.lean": "a6eedafab617b5dbd110517b463009bcc0db7e657dbcae7fcc53db50fe38d8dc",
+      "pack/develop.star": "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b",
+      "pack/manifest.json": "725338cb19e61555ebbaf6a72a61d7a601ee7bf6edc77433e1cf46f8d644baee",
+      "spec/features/cities-and-knights/README.md": "002ff1e5bdbd9097d3187f3c820ad63123f907bf6e6431deae68421d5de90b46"
+    }
+  },
+  "conquestor": {
+    "commit": "bdf07bd0c556df74b2e865d0e205c8372eaa141e",
+    "repository": "sneat-games/hextlers-ext-conquestor",
+    "sha256": {
+      "pack/Attack.lean": "69420b8ae67d34d65f77a6a0042ebb093e99a561251cd9516699c0764b676658",
+      "pack/attack.star": "5e3bade703f7e17caff36e61a4ddf2645521938970a40246258be49134d43aec",
+      "pack/manifest.json": "3fb756e55145655165ffcb16cb8282d320202d2b71e09251b2e8fa9074a29244",
+      "spec/features/conquestor-attack/README.md": "2496f05e23ea7b4a4653349c4575280ec2d9176cb1bf04dbb9e693cad4b09f9e"
+    }
+  },
+  "farm": {
+    "commit": "8dbf746635ee8d2c538b36b214d7319e7c0891f4",
+    "repository": "sneat-games/hextlers-ext-farm",
+    "sha256": {
+      "pack/Farm.lean": "f75ff85c24b569e9e7870aa5bb7b2a5cc08d2b41be315da86635383e17987276",
+      "pack/farm.star": "7c45cb5ed4e9d7c2b5d963e0d572f1bd257488a9020f5510eae8d416c95f1075",
+      "pack/manifest.json": "c11659c7f28888028cee0032a562d9d2db7ee66f4336c421b0496a21fb0311fc",
+      "spec/features/farm/README.md": "2e7195de85023d8010dc951940027d9c363b3b32cb5df323f4317e32553d0e1f"
+    }
+  },
+  "iron-world": {
+    "commit": "5ab8be84cbf4443490154008e4bb1fd3b542208f",
+    "repository": "sneat-games/hextlers-ext-iron-world",
+    "sha256": {
+      "pack/Iron.lean": "6af5cc5c3ed002ae95a4d3ccad6b9542d079f2504148ecf9dcb06557af90b6a3",
+      "pack/iron.star": "8c3c563308dc20f8612efd7c1065789a7d8374f6b766f86048b79c32547bca47",
+      "pack/manifest.json": "0ecb3777bfbb873cc081cf3176efc637887d2a8e89a9024eaf9944d7460ac4a5",
+      "spec/features/iron-world/README.md": "747d69d7bc26174bffb61f9271f5029937a6aeedc5364346c80afd36d72ce365"
+    }
+  },
+  "scout": {
+    "commit": "535a9b8a03e8a34069e36dc9cb70c8cd648f3412",
+    "repository": "sneat-games/hextlers-bot-scout",
+    "sha256": {
+      "pack/Choose.lean": "f4de601311363209b0c5f22ab7099473edb2d3fe6ba834b3dc8edec3498ebabb",
+      "pack/choose.star": "e90f21a6c4a29da46181c2d89971ce13d778156d7771a14f3fe611edffd90fdf",
+      "pack/manifest.json": "17107a903b17a6107fc2fc1ce09d0a9f212b77a69f2fe30800420eb850e4ca5b",
+      "spec/features/scout/README.md": "82329458fc30cd599325a389d843be3ccff4d419f58ddc4e9e92fbda1e092aae"
+    }
+  },
+  "standard": {
+    "commit": "a0b2260685282330c5cc0125d4b3bd7451c9707d",
+    "repository": "sneat-games/hextlers-ext-standard",
+    "sha256": {
+      "pack/Standard.lean": "ceff13f679aa1633d8505f891e6874e918fea45f216c02b65a4117b9b29ffa7b",
+      "pack/manifest.json": "4bd5298789e2bf4dff10e7d3f79d193dbf5508fe8b6aa3a9775160c46dc011c7",
+      "pack/standard.star": "6bc88c62d9309748094b9b548faa2ed6ffcff64a96e64e5d2a1d8c8d9e51c627",
+      "spec/features/local-match/README.md": "23e8b47ca67dc4a754a3de14ed72943e98604d18cb4bd17c50d3fc422c185d8a"
+    }
+  }
+}

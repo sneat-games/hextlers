@@ -1,0 +1,249 @@
+import Lean.Data.Json
+
+-- specscore:formalizes feature/scout#req:choose
+def score (k : String) (l r a : Nat) : Nat :=
+  match k with
+  | "wait" | "move" | "discard" => 1
+  | "timber" | "wall" => 9
+  | "road" => 5 + 2 * r
+  | "farm" | "improve" => 10
+  | "settle" => 11
+  | "city" => 8 + 2 * l
+  | "metropolis" => 9 + 2 * l
+  | "recruit" => 3 + 2 * a
+  | "promote" | "activate" => 4 + 2 * a
+  | "progress-play" => 8
+  | "attack" => 9 + 4 * a
+  | "capture" => 6 + 3 * a
+  | "defeat" => 5 + 3 * a
+  | _ => 0
+
+theorem improveScore (l r a : Nat) : score "improve" l r a = 10 := by
+  rfl
+
+def pick (incumbent challenger : Nat) : Nat :=
+  if challenger > incumbent then challenger else incumbent
+
+theorem neverWorse (a b : Nat) : pick a b ≥ a ∧ pick a b ≥ b := by
+  unfold pick
+  split <;> omega
+theorem keepTie (n : Nat) : ¬ (n > n) := by omega
+
+def choose (xs : List Nat) : Nat :=
+  let result := xs.zipIdx.foldl (fun (best : Nat × Nat) item =>
+    if item.1 > best.1 then item else best) (0, 0)
+  result.2
+
+theorem firstTie (n : Nat) : choose [n,n] = 0 := by
+  simp [choose, List.zipIdx]
+  split <;> simp_all
+
+theorem defense (l r a : Nat) :
+    choose [score "discard" l r a, score "discard" l r a] = 0 ∧
+    choose [score "wait" l r a, score "wall" l r a] = 1 := by
+  constructor <;> rfl
+
+theorem emergencyTimber (l r a : Nat) :
+    choose [score "wait" l r a] = 0 ∧
+    choose [score "wait" l r a, score "timber" l r a] = 1 := by
+  constructor <;> rfl
+
+def choosePending (xs : List String) : Option Nat :=
+  if xs.isEmpty then none else some 0
+
+theorem firstPending (kind : String) (rest : List String) :
+    choosePending (kind :: rest) = some 0 := by
+  rfl
+
+theorem progressScores (l r a : Nat) :
+    choose [score "wait" l r a, score "progress-play" l r a] = 1 ∧
+    score "activate" l r a = score "promote" l r a := by
+  constructor <;> rfl
+
+-- A yield is a productive resource, its roll and commodity eligibility.
+-- Model the utility of a site and of one first edge given the reachable
+-- destinations. The host supplies public information only.
+namespace Board
+abbrev Yield := Nat × Nat × Bool
+
+def value (covered : List Yield) (city : Bool) (xs : List Yield) : Nat :=
+  let fresh := fun (f : Yield → Nat) =>
+    ((xs.map f).eraseDups.filter fun n => !(covered.map f).contains n).length
+  let income := xs.map fun (_, roll, guild) =>
+    min (roll - 1) (13 - roll) * (if city && guild then 6 else 4)
+  income.sum + 7 * fresh Prod.fst + 3 * fresh (fun x => x.2.1)
+
+def route (pieces : Nat) (destinations : List (Nat × Nat)) : Nat :=
+  destinations.foldl (fun best item =>
+    if 0 < item.1 && item.1 ≤ min 3 pieces then max best (item.2 / item.1) else best) 0
+
+theorem deadEnd (pieces : Nat) : route pieces [] = 0 := rfl
+theorem noStock (xs : List (Nat × Nat)) : route 0 xs = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih =>
+    have h : ¬ (0 < a.1 ∧ a.1 ≤ min 3 0) := by omega
+    simpa only [route, List.foldl_cons, Bool.and_eq_true, decide_eq_true_eq, ite_eq_right h] using ih
+
+theorem diverse :
+    value [] false [(0,6,true),(1,8,true)] > value [] false [(0,6,true),(0,6,true)] := by decide
+theorem highYield :
+    value [] false [(0,8,true)] > value [] false [(0,2,true)] := by decide
+theorem cityBonus :
+    value [] true [(0,6,true)] > value [] true [(2,6,false)] := by decide
+
+def examples : List Nat :=
+  [value [] false [(2,2,false)], value [] false [(0,8,true)],
+   value [] false [(0,6,true),(0,6,true)], value [] false [(0,6,true),(1,8,true)],
+   value [(0,8,true)] true [(0,8,true)], value [(0,8,true)] true [(5,6,true)],
+   route 3 [], route 1 [(2,30)], route 2 [(2,30)], route 3 [(2,30)]]
+end Board
+
+-- specscore:formalizes feature/scout#req:market
+namespace Market
+open Lean
+abbrev Basket := List Nat
+structure Offer where
+  give : Basket
+  take : Basket
+  peers : List Nat
+  replies : Json
+  flex : Option (Nat × Nat) := none
+  deriving FromJson
+structure Quotes where
+  rev : Nat
+  kinds : List Nat
+  rates : List Nat
+  sent : Nat
+  offer : Option Offer
+  deriving FromJson
+structure View where
+  seat : Nat
+  active : Nat
+  mine : Basket
+  market : Quotes
+  partners : List Nat
+  menu : List (List Json)
+  deriving FromJson
+
+def target : Basket := [2,3,2,1,2,1]
+def cards := List.range 9
+def priorities : List Nat := [0,1,4,5,2,3]
+def lot (i n : Nat) : Basket := cards.map fun j => if i = j then n else 0
+def canPost (partners : List Nat) (sent : Nat) : Bool := !partners.isEmpty && sent == 0
+def canPay (stock cost reserve : Nat) : Bool := stock >= cost + reserve
+
+theorem lotWidth (i n : Nat) : (lot i n).length = 9 := by
+  simp [lot, cards]
+
+-- The reserve covers either a road plus a settlement or an Iron World city.
+theorem supplies :
+    target = List.zipWith max (List.zipWith Nat.add [1,0,1,0,0,0] [1,0,1,0,1,1])
+      [0,3,0,1,2,0] := by decide
+
+theorem once (partners : List Nat) (sent : Nat) (h : 0 < sent) :
+    canPost partners sent = false := by simp [canPost, Nat.ne_of_gt h]
+
+theorem keepSupply (stock cost reserve : Nat) (h : canPay stock cost reserve = true) :
+    stock - cost ≥ reserve := by
+  simp [canPay] at h
+  omega
+
+def propose (v : View) : Json := Id.run do
+  let actions := ["settle","city","metropolis","farm","improve","wall","discard","attack","defeat","capture"]
+  if v.menu.any (fun m => actions.contains ((m[0]?.getD Json.null).getStr?.toOption.getD "")) then
+    return .null
+  let enabled := priorities.filter v.market.kinds.contains
+  let some want := enabled.find? (fun i => (v.mine[i]?.getD 0) < (target[i]?.getD 0)) | return .null
+  let surplus := fun i => (v.mine[i]?.getD 0) - (target[i]?.getD 0)
+  let pay := choose (enabled.map surplus)
+  let some i := enabled[pay]? | return .null
+  if surplus i == 0 then return .null
+  if canPost v.partners v.market.sent then
+    return Json.arr #[toJson "offer", toJson v.market.rev, toJson (lot i 1), toJson (lot want 1), toJson v.partners]
+  let rate := v.market.rates[i]?.getD 0
+  if [2,3,4].contains rate && canPay (v.mine[i]?.getD 0) rate (target[i]?.getD 0) then
+    return Json.arr #[toJson "bank", toJson v.market.rev, toJson (lot i rate), toJson (lot want 1)]
+  return .null
+
+def respond (v : View) (o : Offer) : Json := Id.run do
+  let decline := Json.arr #[toJson "pass", toJson v.market.rev, toJson v.seat]
+  let reply := fun (give take : Basket) =>
+    Json.arr #[toJson "reply", toJson v.market.rev, toJson v.seat, toJson give, toJson take]
+  let mut give := o.give
+  let mut take := o.take
+  if let some (receive, pay) := o.flex then
+    if pay > 0 then
+      take := List.replicate 9 0
+      let mut remaining := pay
+      for i in v.market.kinds do
+        if give[i]?.getD 0 == 0 then
+          let n := min remaining ((v.mine[i]?.getD 0) - 1)
+          take := take.set i n
+          remaining := remaining - n
+      if remaining > 0 then return decline
+    if receive > 0 then
+      let some i := v.market.kinds.find? (fun i => (take[i]?.getD 0) == 0) | return decline
+      give := lot i receive
+  let some benefit := cards.find? (fun i => (give[i]?.getD 0) > 0) | return decline
+  let some payment := cards.find? (fun i => (take[i]?.getD 0) > 0 && (v.mine[i]?.getD 0) > 1) | return decline
+  if give.sum ≥ take.sum && cards.all (fun i =>
+      (take[i]?.getD 0) == 0 || canPay (v.mine[i]?.getD 0) (take[i]?.getD 0) 1) then
+    return reply give take
+  return reply (lot benefit 1) (lot payment 1)
+
+def resolve (v : View) (o : Offer) : Json := Id.run do
+  let mut best := 5
+  let mut winner := Json.arr #[toJson "cancel", toJson v.market.rev]
+  for seat in o.peers do
+    let .ok reply := o.replies.getObjVal? (toString seat) | return .null
+    let .ok (give, take) := (fromJson? reply : Except String (Basket × Basket)) | continue
+    let valid := cards.all fun i =>
+      let payment := give[i]?.getD 0
+      (take[i]?.getD 0) ≥ (o.take[i]?.getD 0) &&
+        (payment == 0 || ((o.give[i]?.getD 0) > 0 && i < target.length &&
+        payment < (v.market.rates[i]?.getD 0) && canPay (v.mine[i]?.getD 0) payment (target[i]?.getD 0)))
+    if valid && 0 < give.sum && give.sum < best then
+      best := give.sum
+      winner := Json.arr #[toJson "accept", toJson v.market.rev, toJson seat]
+  return winner
+
+def trade (v : View) : Json :=
+  match v.market.offer with
+  | none => if v.seat == v.active then propose v else .null
+  | some o =>
+    if v.seat == v.active then resolve v o
+    else if o.peers.contains v.seat && (o.replies.getObjVal? (toString v.seat)).isOk == false then respond v o
+    else .null
+
+def compareViews : IO Unit := do
+  let input ← IO.getStdin
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let .ok v := (Json.parse line >>= fromJson? : Except String View) | throw (IO.userError "bad trade view")
+    IO.println (trade v).compress
+end Market
+
+def main (args : List String) : IO Unit := do
+  if args == ["board"] then
+    for n in Board.examples do IO.println n
+    return
+  if args == ["market"] then return ← Market.compareViews
+  for l in [1:4] do
+    for r in [1:4] do
+      for a in [1:4] do
+        for k in ["wait","trade","remove","move","road","settle","city","metropolis",
+                  "recruit","promote","attack","capture","defeat","farm","improve","timber","wall","discard",
+                  "activate","progress-play"] do
+          IO.println s!"{l} {r} {a} {k} {score k l r a}"
+
+        for keys in [["attack","wait","road","attack"], ["wait","attack","road","wait"],
+                     ["wait","road","attack","attack"], ["trade","wait","move","attack"],
+                     ["settle","city","promote","capture"], ["wait","farm","road","farm"],
+                     ["wait","improve","farm","improve"], ["wait","farm","improve","city"],
+                     ["discard","discard","discard","discard"], ["wait","wall","road","wall"],
+                     ["wait","progress-play","progress-play","trade"], ["trade","activate","promote","wait"]] do
+          IO.println s!"menu {choose (keys.map (fun k => score k l r a))}"
+        for keys in [["provider-choice","progress-pass"], []] do
+          IO.println s!"pending {(choosePending keys).map toString |>.getD "empty"}"

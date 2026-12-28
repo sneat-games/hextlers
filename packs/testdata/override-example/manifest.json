@@ -1,0 +1,17 @@
+{
+  "id": "override-example",
+  "revision": 1,
+  "requires": ["combat.structure-attacks@1"],
+  "rule": "override-example#req:declare",
+  "override": "conquestor-attack#req:declare",
+  "action": {
+    "name": "attack",
+    "inputs": [["1","2","3"], ["settlement","city","metropolis"], ["adjacent","distant"], ["enemy","own"]],
+    "accept": "declared",
+    "reject": ["own", "distant", "protected", "level"],
+    "event": "attack.declared",
+    "metric": "conquestor.declarations"
+  },
+  "proofs": ["success", "rejection", "once", "levelFloor", "noLevelOne", "upgradeFirst", "cityThree"],
+  "successes": 3
+}

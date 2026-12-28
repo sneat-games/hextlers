@@ -1,0 +1,20 @@
+{
+  "id": "rain-signals",
+  "revision": 1,
+  "provides": ["weather.signals@1"],
+  "rule": "progress-cards#req:rain-signal",
+  "action": {
+    "name": "rain",
+    "inputs": [["cloud-call", "clear-skies"], ["before-roll", "action"]],
+    "accept": "signalled",
+    "reject": ["wrong-time"],
+    "event": "weather.signalled",
+    "metric": "weather.signals"
+  },
+  "proofs": ["success", "rejection", "once"],
+  "successes": 2,
+  "progressCards": [
+    {"id": "cloud-call", "name": "Cloud Call", "deck": "weather", "copies": 3, "timing": "action"},
+    {"id": "clear-skies", "name": "Clear Skies", "deck": "weather", "copies": 1, "timing": "before-roll"}
+  ]
+}

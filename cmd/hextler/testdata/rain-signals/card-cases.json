@@ -1,0 +1,32 @@
+[
+  {
+    "name": "call-during-action",
+    "card": "cloud-call",
+    "phase": "play",
+    "command": null,
+    "actor": 1,
+    "values": [{"need": "public:turn", "value": "action"}],
+    "wantReads": [{"need": "public:turn"}],
+    "want": "signalled"
+  },
+  {
+    "name": "call-too-early",
+    "card": "cloud-call",
+    "phase": "play",
+    "command": null,
+    "actor": 1,
+    "values": [{"need": "public:turn", "value": "before-roll"}],
+    "wantReads": [{"need": "public:turn"}],
+    "want": "wrong-time"
+  },
+  {
+    "name": "clear-before-roll",
+    "card": "clear-skies",
+    "phase": "play",
+    "command": null,
+    "actor": 2,
+    "values": [{"need": "public:turn", "value": "before-roll"}],
+    "wantReads": [{"need": "public:turn"}],
+    "want": "signalled"
+  }
+]

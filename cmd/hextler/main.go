@@ -1,0 +1,72 @@
+// Command hextler composes trusted built-in packs and checks their models.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/sneat-games/hextlers/packs"
+)
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "hextler:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, w io.Writer) error {
+	if len(args) > 0 && args[0] == "test-cards" {
+		if len(args) != 3 {
+			return fmt.Errorf("usage: hextler test-cards PACK_DIRECTORY CASES.json")
+		}
+		report, err := packs.TestCards(args[1], args[2])
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(w).Encode(report)
+	}
+	if len(args) > 0 && args[0] == "lint-cards" {
+		if len(args) != 2 {
+			return fmt.Errorf("usage: hextler lint-cards PACK_DIRECTORY")
+		}
+		report, err := packs.LintCards(args[1])
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(w).Encode(report)
+	}
+	ids := packs.Default
+	if len(args) > 0 && strings.HasPrefix(args[0], "--packs=") {
+		ids = strings.TrimPrefix(args[0], "--packs=")
+		args = args[1:]
+	}
+	s, err := packs.Compose(ids)
+	if err != nil {
+		return err
+	}
+	var result any
+	switch {
+	case len(args) == 1 && args[0] == "compose":
+		result = s.Describe()
+	case len(args) == 1 && args[0] == "validate":
+		result, err = s.Validate("attack") // Preserve the original single-rule CLI.
+	case len(args) == 2 && args[0] == "validate" && args[1] == "all":
+		result, err = s.ValidateAll()
+	case len(args) == 2 && args[0] == "validate":
+		result, err = s.Validate(args[1])
+	case len(args) >= 2 && args[0] == "discover":
+		result, err = s.Discover(args[1], args[2:])
+	case len(args) > 0:
+		result, err = s.Execute(args[0], args[1:])
+	default:
+		return fmt.Errorf("usage: hextler lint-cards PACK_DIRECTORY | test-cards PACK_DIRECTORY CASES.json | [--packs=ID,...] compose | validate [ACTION|all] | [discover] ACTION FACTS... SLOT")
+	}
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(w).Encode(result)
+}
