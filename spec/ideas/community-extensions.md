@@ -52,7 +52,7 @@ Open the rules to outside extensions first, then make creating and sharing one s
 
 1. **I open hextlers.com/create and type my rule.** *When a seven is rolled, ports close for the rest of that turn.* The page puts it into a sentence for my coding agent, with a Copy button.
 2. **I paste it.** The agent installs the `hextler` tool and the skill. It asks me at most two questions about cases I did not think of, such as whether the normal four-for-one bank trade still works. It shows my rule back to me as short examples and I say yes.
-3. **I wait.** The agent writes the specification, the rule and its Lean model, runs the checks and plays bot games. I do nothing.
+3. **I wait.** The agent writes the specification, the rule and its Lean model, runs the checks and plays bot games. At each step I see in a few words what it is doing and why, with a link to learn more. I do nothing.
 4. **My browser opens on a real game with my rule on.** After a seven the port shows *Closed this turn · Storm Ports*. I ask for changes in plain words and the game opens again.
 5. **I say "publish it".** The agent shows the repository name, the account and that it will be public. I say yes once. I get a public repository and a link.
 6. **I send the link to a friend.** The message shows the extension's name, its rule in one line and a picture. The friend taps it and reaches game setup with my rule on, without an account or an install.
@@ -177,16 +177,35 @@ Release 1 to 4 first. They cover changing, blocking, replacing and rewarding. Th
 
 > it should be possible to create extension without knowing how it works but we probably should give links and ideas on how this works and educate how it is done and why it's done in this specific way
 
-**Nothing has to be learned first, and everything can be looked into later.** A creator chooses how deep to go:
+> yes on what is happening and why. Especially on writing specs, lean rules, starlark code, etc. With brief on what it is and why and learn more.
+
+**Nothing has to be learned first, and every step explains itself as it happens.** A creator can go deeper or turn it down:
 
 | Depth | Where | What it gives |
 | --- | --- | --- |
-| None | The conversation | Plain words and a game to play. No terms such as Lean, Starlark or manifest. |
-| One line | While the agent works | What it is doing and why, with a link. *I'm playing 200 bot games, because a rule can look right and still get a game stuck.* |
+| Brief, the default | While the agent works | At each step, what it is doing, what the thing is, why we do it and where to learn more. |
+| Quiet | After *just build it* | Only questions, results and the game. |
 | Their own rule, explained | `HOW-IT-WORKS.md` in the new repository | The agent follows this creator's rule from the sentence to the examples, code, proof and bot games, naming the real files. |
 | The idea behind it | **How it works** on hextlers.com, linked from the Create page, every tutorial and *How this rule works* in the game | One rule followed through every step, with the reasons below and links to learn SpecsCore, Starlark and Lean properly. |
 
-Saying *explain more* or *just build it* changes how much the agent explains. It never tests people or makes them read before they play.
+The brief for each step is written in the skill, so every agent says the same correct thing. The agent adds the creator's own rule to it. For Storm Ports:
+
+| Step | What the creator reads | Learn more |
+| --- | --- | --- |
+| Specification | **Writing down your rule with examples.** A specification says what must happen before anyone writes code. SpecsCore keeps it in a form that people can read and tools can check. *Why:* your sentence did not say whether the four-for-one trade closes too. Now it does. | [SpecsCore](https://specscore.md) |
+| Starlark | **Writing the rule the game will run.** Starlark is a small language that looks like Python. *Why:* it can make decisions about the game but cannot touch files or the network, so your friends can open it safely. | [Starlark](https://github.com/bazelbuild/starlark) |
+| Lean | **Describing the same rule again, for a proof.** Lean is a language in which a computer checks mathematical proofs. *Why:* I want to be sure that ports open again on the next turn in every case the model covers, not only the ones we try. | [Lean](https://lean-lang.org) |
+| Comparison | **Checking that both versions agree.** *Why:* the proof is about the Lean version and the game runs the Starlark one. If they differ, one of them is wrong. | How it works |
+| Bot games | **Playing 200 games with bots.** *Why:* a correct rule can still make a game endless or unfair. | How it works |
+| Publishing | **Putting your rule in a public repository.** *Why:* anyone can read the rule they are playing, and make their own version. | How it works |
+
+Rules for these texts:
+
+- At most three short sentences, shown when the step starts. The work never waits for the reader.
+- Say what happened too, especially a catch. *The comparison found a mistake. My Starlark version kept ports closed for two turns. Fixed.* A real mistake teaches more than any description.
+- Explain each idea fully once. When a step repeats, one line is enough.
+- *Explain more* opens the file and walks through it. *Just build it* turns the briefs off.
+- Never test people or make them read before they play.
 
 The reasons to teach, each with an example from a real rule:
 
@@ -241,14 +260,14 @@ Watch one number for each goal. For the game: extensions played by someone other
 
 | Moment | What the creator or player sees |
 | --- | --- |
-| Agreeing on the rule | The examples the agent shows for a yes *are* the SpecsCore acceptance criteria. The creator has reviewed a specification without being told to learn one. |
+| Agreeing on the rule | The examples the agent shows for a yes *are* the SpecsCore acceptance criteria. The brief says so in one sentence, so the creator learns that they have just reviewed a specification. |
 | A failed check | The message names the example that broke: *Example 2 says the four-for-one trade still works. Your rule blocks it.* |
 | Game setup | **How this rule works** shows those same examples, with a link to the full specification. |
 | The new repository | A small line in the README: *Rule specified with SpecsCore, proved in Lean.* The checks use the public [setup-specscore](https://github.com/specscore/setup-specscore) action. |
 | After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
 | Tutorials | Each has three parts: *Make it*, *Look inside* and *Why it is done this way*. The last one shows a mistake that the specification or the proof caught. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
 
-- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Specifications open on GitHub, which shows them to everyone.
+- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or any knowledge of SpecsCore to make, play or share a rule. Specifications open on GitHub, which shows them to everyone.
 - The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
 - Mention another Sneat Dev tool only where this work really uses it. A list of our products in every creator's repository would look like advertising, and people would delete it.
 - Creators may remove the README line. The specification stays because the checks use it.
