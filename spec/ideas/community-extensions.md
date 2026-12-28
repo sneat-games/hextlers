@@ -248,11 +248,30 @@ Watch one number for each goal. For the game: extensions played by someone other
 | After the first publish | One sentence, once: *You just wrote a tested specification. The same tool works for your own software.* It links to a SpecsCore start page and offers the plugin. |
 | Tutorials | Each has three parts: *Make it*, *Look inside* and *Why it is done this way*. The last one shows a mistake that the specification or the proof caught. SpecsCore's own site gets the same story as *Learn SpecsCore by making a game rule*. |
 
-- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Today [SpecsCore Studio](https://specscore.studio) asks for a GitHub sign-in even for a public specification (checked with Farm on 2026-12-28). Link to the specification on GitHub until Studio shows public ones to everyone. That change matters more to the second goal than any badge.
+- **The game wins when the goals conflict.** Nobody needs an account, a sign-in or the word SpecsCore to make, play or share a rule. Specifications open on GitHub, which shows them to everyone.
 - The installer adds the `specscore` tool because the checks need it. It offers the SpecsCore plugin and never installs it silently.
 - Mention another Sneat Dev tool only where this work really uses it. A list of our products in every creator's repository would look like advertising, and people would delete it.
 - Creators may remove the README line. The specification stays because the checks use it.
 - The SpecsCore marketplace lists the Hextlers skill as a worked example, which also brings its users to the game.
+
+### SpecsCore Studio: not yet
+
+> Specs Core Studio is a bit left behind. Don't promote it yet.
+
+Creators and players see no Studio links for now. The `specscore` checks add a row of Studio links to every specification and fail without it, so the starter template sets `studio: null` in `specscore.yaml`. A test with version 0.68.1 passed with the links removed. Extensions already published keep theirs until the owner decides otherwise.
+
+**Studio could be useful in one place first: a readable page for one rule.** GitHub shows the specification, the Starlark rule and the Lean model as three separate files. Studio could show each example beside the code that plays it and the proof that covers it, with the result of the latest check. That is the clearest way to teach why this method works, and GitHub cannot do it. Editing in the browser comes later, because agents already cover it.
+
+| Needed before we link to it | Today |
+| --- | --- |
+| A public specification opens without signing in | Farm's page asks for a GitHub sign-in (checked on 2026-12-28) |
+| It keeps working when many visitors arrive | Specifications are read through GitHub's interface, which limits visitors who are not signed in. Read public files directly instead, as the app already does for pictures. |
+| Each example sits beside its code and proof | Not built. The `specscore:implements` and `specscore:formalizes` comments already contain the connections. |
+| The page shows the version being played | A link must accept a commit or version, matching the play link |
+| It reads well on a phone and has a **Play** button | Not checked |
+| The Explore, Edit, Ask and Request change links do what they say | Not checked |
+
+When all six work for Farm and one community extension, link to Studio from *How this rule works* and the tutorials, and remove the `studio: null` setting from the template. Until then this work does not hold up anything else here.
 
 ## Alternatives Considered
 
@@ -301,7 +320,7 @@ These targets are proposals. No demand has been shown yet.
 
 - **New Features this would create:** extension interface, extension tool, shared extension links, creator skill and tutorials.
 - **Existing Features affected:** [Pack composition](../features/rule-composition/README.md), [public extension ownership](../features/public-extensions/README.md), [bots](../features/bots/README.md), [Scout](../features/scout/README.md), [Farm](../features/farm/README.md), [Iron World](../features/iron-world/README.md), [progress cards](../features/progress-cards/README.md) and [local match](../features/local-match/README.md).
-- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. For the second goal, the SpecsCore site and marketplace, and SpecsCore Studio showing public specifications without a sign-in.
+- **Dependencies:** `hextlers-go` taking the name `hextlers`. The game page and website in `hextlers-cloud`. For the second goal, the SpecsCore site and marketplace. Nothing here waits for SpecsCore Studio.
 - **Earlier decision narrowed:** decision D25 in the game repository says to finish conflict declarations and automatic pair testing before accepting outside extensions. That stays true for official packs. Links to community extensions rely on the combination rules above and a clear label instead.
 
 ## Open Questions
