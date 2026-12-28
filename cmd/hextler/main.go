@@ -11,10 +11,12 @@ import (
 	"github.com/sneat-games/hextlers/packs"
 )
 
+var exit = os.Exit
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "hextler:", err)
-		os.Exit(1)
+		exit(1)
 	}
 }
 
