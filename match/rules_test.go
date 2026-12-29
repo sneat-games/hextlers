@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/sneat-games/hextlers/packs"
 	"go.starlark.net/starlark"
@@ -290,9 +289,10 @@ func TestStandardAcceptsEveryReason(t *testing.T) {
 	if standard("a \u2014 b") || answers("a \u2014 b") == nil || !standard("Häfen zu") || answers("Häfen zu") != nil {
 		t.Fatal("unexpected contract")
 	}
+	// TestReadRule covers characters that do not print.
 	batch := []rune{}
 	for r := rune(1); r <= unicode.MaxRune+1; r++ {
-		if r <= unicode.MaxRune && utf8.ValidRune(r) && answers("a"+string(r)+"a") == nil {
+		if unicode.IsPrint(r) && answers("a"+string(r)+"a") == nil {
 			batch = append(batch, r)
 		}
 		if len(batch) == 50 || r > unicode.MaxRune {
