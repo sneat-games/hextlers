@@ -50,13 +50,23 @@
     }
   },
   "standard": {
-    "commit": "a0b2260685282330c5cc0125d4b3bd7451c9707d",
+    "commit": "ad3cc2b4ac12450fe2a512124ec562749b85df9c",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
-      "pack/Standard.lean": "ceff13f679aa1633d8505f891e6874e918fea45f216c02b65a4117b9b29ffa7b",
-      "pack/manifest.json": "4bd5298789e2bf4dff10e7d3f79d193dbf5508fe8b6aa3a9775160c46dc011c7",
-      "pack/standard.star": "6bc88c62d9309748094b9b548faa2ed6ffcff64a96e64e5d2a1d8c8d9e51c627",
-      "spec/features/local-match/README.md": "23e8b47ca67dc4a754a3de14ed72943e98604d18cb4bd17c50d3fc422c185d8a"
+      "pack/Standard.lean": "d4cc152ba92ce9299ee3630540790fe7147800c98fd4e7833ab0e17dceb75070",
+      "pack/manifest.json": "9eacdbbc83bc9eff43307dbafe5a16133025699f8ffa29f3e92de3c28ddcad34",
+      "pack/standard.star": "5884d707ad3c7d61b5511ef9cfe56fb8736f34247b83c8e4e534960e27e38a0a",
+      "spec/features/local-match/README.md": "d27ebf9f0a42a4f533000cc48998facfd2f782048fa05ce587e084364f32b92a"
+    }
+  },
+  "storm-ports": {
+    "commit": "a4aa36f42c11ebd513853bc0f2cb0533f3e344a2",
+    "repository": "sneat-games/hextlers-ext-storm-ports",
+    "sha256": {
+      "pack/Storm.lean": "6e0f87f1e245d52c82d3bb082cbdcac0efcebf66c4fbd927107d7f12655a5cce",
+      "pack/manifest.json": "871b31d1e05b2e8a9b5b152134fcfe47e69ddb675f20b7829e5f832d3897ff80",
+      "pack/storm.star": "f5e90bf7feaacbc5db914e92eb8fd82539b4d0175c49508eaef650f629c71484",
+      "spec/features/storm-ports/README.md": "c11a7114cced0643dbce12db6a140a737388fe313aad5acd318423f5327c8af1"
     }
   }
 }
