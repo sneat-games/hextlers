@@ -17,7 +17,20 @@ var askedRolls = []int{0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 const (
 	maxSharedManifest = 16 << 10
 	maxSharedPolicy   = 32 << 10
+	maxSharedID       = 40
+	// Answers travel through JavaScript, which rounds large numbers.
+	maxSharedRevision = 1_000_000_000
+	// sharedID marks a stranger's rule in a match, so that it can never carry
+	// the ID of a bundled one.
+	sharedID = "shared/"
 )
+
+// reasonLine is what Standard accepts as an answer. Standard also refuses the
+// whole range from U+200B to U+206F, which has long dashes and curly quotes
+// beside the marks that reorder text.
+func reasonLine(s string) bool {
+	return plainLine(s, 60) && !strings.ContainsFunc(s, func(r rune) bool { return r >= 0x200B && r < 0x2070 })
+}
 
 // Answers is a house rule reduced to what it tells the game. Said holds for
 // each moment the reason to close at each of askedRolls, or nothing.
@@ -58,7 +71,9 @@ func ReadRule(metadata, policy []byte) (Answers, error) {
 			return Answers{}, fmt.Errorf("%s: %w", m.ID, err)
 		}
 	}
-	return out, nil
+	// What cannot start a match later must not be read either.
+	_, err = out.Rule()
+	return out, err
 }
 
 // ask returns the answer to each of askedRolls. Empty means that the rule
@@ -75,8 +90,8 @@ func ask(thread *starlark.Thread, moment string, hook *starlark.Function) ([]str
 		reason := ""
 		if answer != starlark.None {
 			reason, _ = starlark.AsString(answer)
-			if !plainLine(reason, 60) {
-				return nil, fmt.Errorf("invalid %s answer for a roll of %d", moment, roll)
+			if !reasonLine(reason) {
+				return nil, fmt.Errorf("invalid %s answer for a roll of %d: use one line of 1 to 60 characters, without long dashes or curly quotes", moment, roll)
 			}
 		}
 		said = append(said, reason)
@@ -85,11 +100,12 @@ func ask(thread *starlark.Thread, moment string, hook *starlark.Function) ([]str
 }
 
 // Rule checks the answers again and writes a policy that repeats them. The
-// result contains no code of the author.
+// result contains no code of the author. Its ID in a match starts with
+// "shared/".
 // specscore:implements feature/house-rules#req:shared
 func (a Answers) Rule() (HouseRule, error) {
 	m := manifest{ID: a.ID, Requires: []string{houseRules}, Records: a.Records, Action: &contract{Name: "answers"}}
-	bad := !actionName.MatchString(a.ID) || len(a.ID) > 40 || a.Revision < 1 || !m.validRecords() || len(a.Said) != len(a.Records)
+	bad := !actionName.MatchString(a.ID) || len(a.ID) > maxSharedID || a.Revision < 1 || a.Revision > maxSharedRevision || !m.validRecords() || len(a.Said) != len(a.Records)
 	var source strings.Builder
 	for _, moment := range slices.Sorted(maps.Keys(a.Records)) {
 		said := a.Said[moment]
@@ -98,7 +114,7 @@ func (a Answers) Rule() (HouseRule, error) {
 		}
 		fmt.Fprintf(&source, "def %s(facts):\n    return {", moment)
 		for i, reason := range said {
-			if reason != "" && !plainLine(reason, 60) {
+			if reason != "" && !reasonLine(reason) {
 				return HouseRule{}, fmt.Errorf("invalid answers of a shared rule")
 			}
 			fmt.Fprintf(&source, "%d: %s, ", askedRolls[i], syntax.Quote(reason, false))
@@ -108,5 +124,5 @@ func (a Answers) Rule() (HouseRule, error) {
 	if bad {
 		return HouseRule{}, fmt.Errorf("invalid answers of a shared rule")
 	}
-	return HouseRule{a.ID, source.String(), maps.Clone(a.Records)}, nil
+	return HouseRule{sharedID + a.ID, source.String(), maps.Clone(a.Records)}, nil
 }

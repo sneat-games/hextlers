@@ -10,9 +10,9 @@ Put these files in a public GitHub repository, as [Storm Ports](https://github.c
 | --- | --- |
 | `pack/manifest.json` | The ID, the labels and the action name, for example `storm` |
 | `pack/storm.star` | The rule, named after the action |
-| `pack/Storm.lean` | The model that your own checks compare with the rule |
+| `pack/Storm.lean` | Optional for sharing. The model that your own checks compare with the rule |
 
-Then anyone can play it at `https://hextlers.com/play/github.com/OWNER/REPOSITORY`. Add `@BRANCH` or `@TAG` for another version. The page says that Hextlers has not checked it. It asks your rule for its answer to every roll in a separate worker and then [plays with these answers only](../spec/features/house-rules/README.md#req-shared). For now a shared rule can decide when ports close and needs no other pack.
+Then anyone can play it at `https://hextlers.com/play/github.com/OWNER/REPOSITORY`. Add `@BRANCH` or `@TAG` for another version. The page says that Hextlers has not checked it. It asks your rule for its answer to every roll in a separate worker and then [plays with these answers only](../spec/features/house-rules/README.md#req-shared). For now a shared rule can decide when ports close and needs no other pack. Its reason is one line of up to 60 characters, without long dashes or curly quotes.
 
 Official packs are reviewed first and are part of the game.
 

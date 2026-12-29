@@ -47,6 +47,9 @@ func TestReadRule(t *testing.T) {
 		{"endless", metadata, "def ports(facts):\n    for i in range(1000000000):\n        pass", "too many steps"},
 		{"number", metadata, "def ports(facts):\n    return 7", "storm-ports: invalid ports answer for a roll of 0"},
 		{"empty", metadata, "def ports(facts):\n    return ''", "invalid ports answer"},
+		{"long dash", metadata, "def ports(facts):\n    return 'Ports closed \u2014 storm'", "without long dashes"},
+		{"long ID", strings.Replace(metadata, `"id": "storm-ports"`, `"id": "`+strings.Repeat("a", 41)+`"`, 1), policy, "invalid answers"},
+		{"rounded revision", strings.Replace(metadata, `"revision": 1`, `"revision": 9007199254740993`, 1), policy, "invalid answers"},
 		{"markup on two lines", metadata, "def ports(facts):\n    return '<b>\\n'", "invalid ports answer"},
 	} {
 		if _, err := ReadRule([]byte(tc.metadata), []byte(tc.policy)); err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -84,7 +87,7 @@ func TestAnswersRule(t *testing.T) {
 	if said, err := ask(thread, "ports", hooks["ports"]); err != nil || !slices.Equal(said, read.Said["ports"]) || said[6] != `"}) or fail('x') #` {
 		t.Fatal(said, err)
 	}
-	if rule.ID != "storm-ports" || rule.Records["ports"].Stat != "Turns with closed ports" {
+	if rule.ID != "shared/storm-ports" || rule.Records["ports"].Stat != "Turns with closed ports" {
 		t.Fatal(rule)
 	}
 	for name, change := range map[string]func(*Answers){
@@ -99,6 +102,8 @@ func TestAnswersRule(t *testing.T) {
 		"another moment":   func(a *Answers) { a.Said = map[string][]string{"x": a.Said["ports"]} },
 		"missing answer":   func(a *Answers) { a.Said = map[string][]string{"ports": a.Said["ports"][1:]} },
 		"answer too long":  func(a *Answers) { a.Said["ports"][3] = strings.Repeat("a", 61) },
+		"huge revision":    func(a *Answers) { a.Revision = maxSharedRevision + 1 },
+		"answer with dash": func(a *Answers) { a.Said["ports"][3] = "a \u2014 b" },
 		"answer on 2 rows": func(a *Answers) { a.Said["ports"][3] = "a\nb" },
 	} {
 		var bad Answers

@@ -52,10 +52,11 @@ func WithPacks(combat, farm, iron bool) (*Session, error) {
 // WithRules also locks bundled house rules, named by their IDs.
 // specscore:implements feature/house-rules#req:official
 func WithRules(combat, farm, iron bool, rules ...string) (*Session, error) {
-	return WithAnswers(combat, farm, iron, rules)
+	return openSession(combat, farm, iron, rules)
 }
 
-// answered adds rules that were reduced to their answers to a selection.
+// answered adds a rule that was reduced to its answers to a selection. It is
+// asked after the bundled ones.
 type answered struct {
 	packs.Selection
 	shared []packs.HouseRule
@@ -65,10 +66,18 @@ func (a answered) HouseRules() []packs.HouseRule {
 	return append(a.Selection.HouseRules(), a.shared...)
 }
 
-// WithAnswers also plays with shared rules, of which it receives the answers
-// and never the code.
+// WithAnswers also plays with one shared rule, of which it receives the
+// answers and never the code.
 // specscore:implements feature/house-rules#req:shared
-func WithAnswers(combat, farm, iron bool, rules []string, shared ...packs.Answers) (*Session, error) {
+func WithAnswers(combat, farm, iron bool, rules []string, shared packs.Answers) (*Session, error) {
+	rule, err := shared.Rule()
+	if err != nil {
+		return nil, err
+	}
+	return openSession(combat, farm, iron, rules, rule)
+}
+
+func openSession(combat, farm, iron bool, rules []string, shared ...packs.HouseRule) (*Session, error) {
 	ids := "standard,cities-and-knights"
 	if combat {
 		ids += ",conquestor"
@@ -91,18 +100,7 @@ func WithAnswers(combat, farm, iron bool, rules []string, shared ...packs.Answer
 			return nil, fmt.Errorf("%q is not a house rule", id)
 		}
 	}
-	selected := answered{Selection: sel}
-	for _, a := range shared {
-		rule, err := a.Rule()
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(selected.HouseRules(), func(r packs.HouseRule) bool { return r.ID == rule.ID }) {
-			return nil, fmt.Errorf("two house rules are called %q", rule.ID)
-		}
-		selected.shared = append(selected.shared, rule)
-	}
-	return bind(selected, bot, bridge)
+	return bind(answered{sel, shared}, bot, bridge)
 }
 
 func thread(limit uint64) *starlark.Thread {

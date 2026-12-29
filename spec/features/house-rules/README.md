@@ -45,7 +45,7 @@ For every moment the manifest gives two labels in the author's words: `event` fo
 
 A game can use a rule from a stranger without running the author's code in the match. Read it first: accept a manifest of at most 16 KB and a policy of at most 32 KB that need nothing but the local match and house rules. Ask the rule once for no roll and once for every roll from 2 to 12, the only facts it can be given. Keep its ID, revision, labels and these answers, and drop the code. The step limit bounds neither memory nor one huge calculation, so the host reads the rule where it can end it, such as a separate worker with a memory limit.
 
-Check the answers again when a match starts, because they can come from a saved file. Then write a policy that only repeats them. The game is the same as with the author's policy. Refuse a shared rule with the ID of another rule in the match. Reading never runs Lean, so say that the rule is not checked.
+Check the answers again when a match starts, because they can come from a saved file. Then write a policy that only repeats them. The game is the same as with the author's policy, except for that ID. Refuse at reading everything that a match would refuse later, also an answer that Standard does not accept as one plain line. A match takes one shared rule and asks it after the bundled ones. There its ID starts with `shared/`, so it never appears as a bundled rule. Reading never runs Lean, so say that the rule is not checked.
 
 #### REQ: record
 
@@ -81,7 +81,7 @@ Online rooms play the pinned rules only and accept no house rule yet.
 
 ### AC: shared
 
-**Given** Storm Ports as a pack and as answers, **when** both play a game with the same dice, **then** every position is the same. **Given** a rule that is too large, needs Conquestor, has no function, loads a file, never ends or answers with a number, an empty text or two lines, **when** read, **then** it is refused with the cause. **Given** saved answers with the ID of Farm, a missing answer, a long text or a control character, **when** a match starts, **then** it is refused. Text that looks like code stays text.
+**Given** Storm Ports as a pack and as answers, **when** both play a game with the same dice, **then** every position is the same apart from the ID of the rule. **Given** a rule that is too large, needs Conquestor, has no function, loads a file, never ends or answers with a number, an empty text or two lines, **when** read, **then** it is refused with the cause. **Given** any character that a reason may contain, **when** Standard checks it, **then** it is accepted. **Given** saved answers with the ID of Farm, a missing answer, a long text or a control character, **when** a match starts, **then** it is refused. Text that looks like code stays text.
 
 ### AC: folders
 

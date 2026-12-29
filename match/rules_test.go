@@ -8,8 +8,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/sneat-games/hextlers/packs"
+	"go.starlark.net/starlark"
 )
 
 func openStorm(t *testing.T, dirs ...string) packs.Selection {
@@ -224,28 +227,79 @@ func TestWithAnswers(t *testing.T) {
 		}
 		// The second game continues with the answers instead of the policy.
 		games[1].session.runner = shared.runner
+		games[1].session.state = starlark.String(strings.ReplaceAll(string(games[1].session.state), `"storm-ports"`, `"shared/storm-ports"`))
 		for i := 0; games[0].View(0).Won == 0; i++ {
 			for _, game := range games {
 				if err := game.Scout(); err != nil {
 					t.Fatal(seed, i, err)
 				}
 			}
-			if games[0].session.state != games[1].session.state {
+			// A shared rule keeps its own ID, also when a bundled one has the same.
+			if strings.ReplaceAll(string(games[1].session.state), `"shared/storm-ports"`, `"storm-ports"`) != string(games[0].session.state) {
 				t.Fatal("different games after decision", i, "with seed", seed)
 			}
 		}
-		closed += len(games[1].RuleEvents())
+		closed += strings.Count(string(games[1].session.state), `"shared/storm-ports"`)
 	}
 	if closed < 5 {
 		t.Fatal("only", closed, "sevens")
 	}
-	if _, err := WithAnswers(false, false, false, []string{"storm-ports"}, read); err == nil || !strings.Contains(err.Error(), "two house rules") {
+	// Both rules play side by side under their own IDs.
+	both, err := WithAnswers(false, false, false, []string{"storm-ports"}, read)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := WithAnswers(false, false, false, nil, read, read); err == nil {
-		t.Fatal("accepted the same shared rule twice")
+	run(t, both, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	if state := both.CommittedState(); !strings.Contains(state, `"rules":["storm-ports","shared/storm-ports"]`) {
+		t.Fatal(state)
 	}
 	if _, err := WithAnswers(false, false, false, nil, packs.Answers{}); err == nil {
 		t.Fatal("accepted no answers")
+	}
+	if _, err := WithAnswers(false, false, false, []string{"missing"}, read); err == nil {
+		t.Fatal("accepted an unknown bundled rule")
+	}
+}
+
+// Every character that a shared rule may use in a reason must also pass the
+// check that Standard makes during the game.
+// specscore:verifies feature/house-rules#ac:shared
+func TestStandardAcceptsEveryReason(t *testing.T) {
+	sel, err := packs.Compose("standard,cities-and-knights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, _ := sel.Program("standard")
+	code, err := loadMatchModule("standard", source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := func(reason string) error {
+		said := make([]string, 12)
+		said[6] = reason
+		_, err := packs.Answers{ID: "x", Revision: 1, Records: map[string]packs.Label{"ports": {Event: "a", Stat: "b"}}, Said: map[string][]string{"ports": said}}.Rule()
+		return err
+	}
+	standard := func(reason string) bool {
+		ok, err := starlark.Call(thread(1000000), code["plain_line"], starlark.Tuple{starlark.String(reason)}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok == starlark.True
+	}
+	if standard("a \u2014 b") || answers("a \u2014 b") == nil || !standard("Häfen zu") || answers("Häfen zu") != nil {
+		t.Fatal("unexpected contract")
+	}
+	batch := []rune{}
+	for r := rune(1); r <= unicode.MaxRune+1; r++ {
+		if r <= unicode.MaxRune && utf8.ValidRune(r) && answers("a"+string(r)+"a") == nil {
+			batch = append(batch, r)
+		}
+		if len(batch) == 50 || r > unicode.MaxRune {
+			if text := strings.ReplaceAll("a"+string(batch)+"a", " ", "a"); !standard(text) {
+				t.Fatalf("Standard refuses one of %q", text)
+			}
+			batch = batch[:0]
+		}
 	}
 }
