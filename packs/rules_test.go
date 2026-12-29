@@ -82,6 +82,8 @@ func TestOpenLocal(t *testing.T) {
 		{`return "Closed this turn"`, "return None", `storm-ports: ask ports 7: model "closed Closed this turn", rule "open"`},
 		{`return "Closed this turn"`, "return 7", "invalid ports answer for a roll of 7"},
 		{`return "Closed this turn"`, `return facts["hands"]`, "hands"},
+		// The first difference counts, not the invalid answer after it.
+		{"def ports(facts):", "def ports(facts):\n    if facts['roll'] in (2, 12):\n        return {2: 'Closed', 12: 7}[facts['roll']]", "ask ports 2: model"},
 		{"def ports(", "def harbours(", "so define ports(facts)"},
 		// The game would refuse these too.
 		{"def ports(facts)", "def ports(facts, more=1)", "so define ports(facts)"},

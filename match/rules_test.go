@@ -238,7 +238,9 @@ func TestWithAnswers(t *testing.T) {
 				t.Fatal("different games after decision", i, "with seed", seed)
 			}
 		}
-		closed += strings.Count(string(games[1].session.state), `"shared/storm-ports"`)
+		for _, turns := range games[1].pos.RuleStats["shared/storm-ports"]["ports"].Turns {
+			closed += turns
+		}
 	}
 	if closed < 5 {
 		t.Fatal("only", closed, "sevens")

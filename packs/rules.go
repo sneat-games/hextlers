@@ -65,7 +65,9 @@ func (m manifest) validRecords() bool {
 
 func plainLine(s string, limit int) bool {
 	return s != "" && utf8.ValidString(s) && utf8.RuneCountInString(s) <= limit && strings.Join(strings.Fields(s), " ") == s &&
-		!strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
+		!strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) &&
+		// Combining marks alone print nothing that a player could read.
+		strings.ContainsFunc(s, func(r rune) bool { return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S) })
 }
 
 // HouseRules lists the selected house rules by the name of their action.
@@ -115,9 +117,7 @@ func (b binding) checkAnswers(expected map[string]string) (int, error) {
 	count := 0
 	for _, moment := range slices.Sorted(maps.Keys(hooks)) {
 		said, err := ask(thread, moment, hooks[moment])
-		if err != nil {
-			return 0, err
-		}
+		// Report the first difference, also when a later answer is invalid.
 		for i, reason := range said {
 			got := "open"
 			if reason != "" {
@@ -129,6 +129,9 @@ func (b binding) checkAnswers(expected map[string]string) (int, error) {
 			}
 			delete(expected, key)
 			count++
+		}
+		if err != nil {
+			return 0, err
 		}
 	}
 	return count, nil

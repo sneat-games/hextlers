@@ -76,8 +76,8 @@ func ReadRule(metadata, policy []byte) (Answers, error) {
 	return out, err
 }
 
-// ask returns the answer to each of askedRolls. Empty means that the rule
-// changes nothing.
+// ask returns the answer to each of askedRolls, up to the first failure. Empty
+// means that the rule changes nothing.
 func ask(thread *starlark.Thread, moment string, hook *starlark.Function) ([]string, error) {
 	var said []string
 	for _, roll := range askedRolls {
@@ -85,13 +85,13 @@ func ask(thread *starlark.Thread, moment string, hook *starlark.Function) ([]str
 		_ = facts.SetKey(starlark.String("roll"), starlark.MakeInt(roll))
 		answer, err := starlark.Call(thread, hook, starlark.Tuple{facts}, nil)
 		if err != nil {
-			return nil, err
+			return said, err
 		}
 		reason := ""
 		if answer != starlark.None {
 			reason, _ = starlark.AsString(answer)
 			if !reasonLine(reason) {
-				return nil, fmt.Errorf("invalid %s answer for a roll of %d: use one line of 1 to 60 characters, without long dashes or curly quotes", moment, roll)
+				return said, fmt.Errorf("invalid %s answer for a roll of %d: use one line of 1 to 60 characters, without long dashes or curly quotes", moment, roll)
 			}
 		}
 		said = append(said, reason)

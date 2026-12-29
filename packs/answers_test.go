@@ -48,6 +48,8 @@ func TestReadRule(t *testing.T) {
 		{"number", metadata, "def ports(facts):\n    return 7", "storm-ports: invalid ports answer for a roll of 0"},
 		{"empty", metadata, "def ports(facts):\n    return ''", "invalid ports answer"},
 		{"long dash", metadata, "def ports(facts):\n    return 'Ports closed \u2014 storm'", "without long dashes"},
+		{"nothing to read", metadata, "def ports(facts):\n    return '\u034f'", "invalid ports answer"},
+		{"invisible label", strings.Replace(metadata, "Ports closed", "\u034f", 1), policy, "does not describe a house rule"},
 		{"long ID", strings.Replace(metadata, `"id": "storm-ports"`, `"id": "`+strings.Repeat("a", 41)+`"`, 1), policy, "invalid answers"},
 		{"rounded revision", strings.Replace(metadata, `"revision": 1`, `"revision": 9007199254740993`, 1), policy, "invalid answers"},
 		{"markup on two lines", metadata, "def ports(facts):\n    return '<b>\\n'", "invalid ports answer"},
@@ -122,7 +124,7 @@ func TestAskReportsFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ask(thread, "ports", hooks["ports"]); err == nil || !strings.Contains(err.Error(), "division by zero") {
+	if said, err := ask(thread, "ports", hooks["ports"]); len(said) != 0 || err == nil || !strings.Contains(err.Error(), "division by zero") {
 		t.Fatal(err)
 	}
 }
