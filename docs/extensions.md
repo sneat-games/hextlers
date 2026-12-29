@@ -1,6 +1,6 @@
 # Extensions
 
-An extension adds or replaces gameplay rules. Start from a small working one: [Farm](https://github.com/sneat-games/hextlers-ext-farm) or [Iron World](https://github.com/sneat-games/hextlers-ext-iron-world). Then read [how a pack is written](../packs/README.md) and [the rule contract](decisions.md#rule-contract). For progress cards, see [defining cards](progress-card-authoring.md).
+An extension adds or replaces gameplay rules. **To change how a turn works without touching the engine, write a [house rule](../spec/features/house-rules/README.md).** [Storm Ports](../spec/features/storm-ports/README.md) is a complete one in three small files, and `hextler play -extension FOLDER` [plays it](local-play.md#play-with-your-own-rule). For new pieces or terrain start from a working pack: [Farm](https://github.com/sneat-games/hextlers-ext-farm) or [Iron World](https://github.com/sneat-games/hextlers-ext-iron-world). Then read [how a pack is written](../packs/README.md) and [the rule contract](decisions.md#rule-contract). For progress cards, see [defining cards](progress-card-authoring.md).
 
 Creating an extension does not add it to hextlers.com. Official packs are reviewed first.
 

@@ -79,6 +79,7 @@ type catalogue interface {
 	Program(string) (string, string)
 	Module(string) string
 	CardPolicyManifest(string) string
+	HouseRules() []packs.HouseRule
 }
 
 // specscore:implements feature/free-play#req:defense
@@ -122,6 +123,11 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	extraProviders := starlark.NewList(extras)
 	extraProviders.Freeze()
 	globals["extras"] = extraProviders
+	rules, err := bindRules(sel.HouseRules())
+	if err != nil {
+		return nil, err
+	}
+	globals["rules"] = rules
 	var progressTurns, robberTurns bool
 	var progress *starlark.Function
 	var cardTargets *starlark.Function
@@ -355,7 +361,8 @@ def invoke(raw, op, data):
                 fail("robber requires compatible Standard rules")
         elif len(arg) == 7 and not progress_enabled:
             fail("progress requires compatible turn, development and Scout providers")
-    updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city)
+    updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city,
+                   *([rules] if rules else []))
     for ext in extras:
         if ext["id"] != "farm":
             continue

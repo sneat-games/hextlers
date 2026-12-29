@@ -1,0 +1,69 @@
+---
+format: https://specscore.org/feature-specification
+status: Implementing
+---
+
+# Feature: House rules
+
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-games/hextlers/spec/features/house-rules?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-games/hextlers/spec/features/house-rules?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-games/hextlers/spec/features/house-rules?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-games/hextlers/spec/features/house-rules?op=request-change) |
+**Status:** Implementing
+**Source Ideas:** —
+
+## Summary
+
+Play with a rule from a folder. The game asks it questions, applies the answers and records what the rule did.
+
+## Problem
+
+A player has a rule for their own table. Today a game can use only the packs that were built into it, and Standard names each of them. A new rule needs a change in the engine.
+
+## Behavior
+
+A house rule is a pack that requires `match.house-rules@1`. It changes nothing by itself. [Standard asks it](../local-match/README.md#req-house-rules) and applies the answer. The rule never sees the match, a hand or another rule.
+
+#### REQ: load
+
+Compile each rule by itself, without files, network, clock, loader or host values. Its manifest lists the moments it answers under `records`. For each of them the policy defines a function with that name and one argument. Refuse a missing function before the game starts and name the rule and the function. Limit the steps of every call. A rule that fails, answers wrongly or takes too many steps ends the command with an error and leaves the match as it was.
+
+#### REQ: labels
+
+For every moment the manifest gives two labels in the author's words: `event` for the log and `stat` for the final statistics. Each is one line of 1 to 40 printable characters, without spaces at the ends. Refuse a pack with a missing or unknown moment, and refuse labels on a pack that is not a house rule. Labels are text from a stranger. Escape them wherever they are shown.
+
+#### REQ: folders
+
+`hextler play` and `hextler simulate` take `-extension` with a folder, once for each extension. Use the folder in place of a built-in pack with the same ID. Refuse two folders with the same ID and any pack that the game cannot use. `play` never runs Lean. `simulate` first compares every folder with its Lean model, so use it only for folders you trust. Report the revision and SHA-256 digest of every pack.
+
+#### REQ: record
+
+Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. The terminal prints new events before a player's choice. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
+
+Online rooms play the pinned rules only and accept no house rule.
+
+## Acceptance Criteria
+
+### AC: load
+
+**Given** a policy that is empty, has a syntax error, loads a file, takes no argument, asks for hands, answers with a number or loops for ever, **when** a game starts or the question is asked, **then** each is refused with a message that names the cause.
+
+### AC: labels
+
+**Given** labels that are empty, padded, longer than 40 characters, on two lines or that contain a hidden character, an unknown moment, or labels without the capability, **when** reading the manifest, **then** each is refused. Letters outside English are accepted.
+
+### AC: folders
+
+**Given** Storm Ports and Farm in two folders, **when** opened together, **then** both are active. **Given** a copy of Storm Ports that closes ports on an eight, **when** opened for play, **then** it plays. **When** checked, **then** the check names the pack and the first case that differs from Lean.
+
+### AC: record
+
+**Given** seeded games between Scouts with Storm Ports, alone, with Farm and in Guilds & Knights, **when** an onlooker counts from the public board which seat rolled a seven and whether it held a port, **then** the game's counts and events are the same.
+
+### AC: bot-games
+
+**Given** seeded games without the rule and with it, **when** they are played to the end, **then** only the first quote port prices on a seven, both quote them on other rolls, and no bank trade beats the quoted price.
+
+## Open Questions
+
+- Which questions come next? The [tutorials](../../ideas/community-extensions.md#tutorials-define-what-must-work) decide.
+
+---
+*This document follows the https://specscore.org/feature-specification*

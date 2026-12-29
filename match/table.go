@@ -18,6 +18,8 @@ type Table struct {
 	random  rand.ChaCha8
 	pos     position
 	log     []Exchange
+	rules   []packs.HouseRule
+	events  []RuleEvent
 }
 
 // Board is an allowlist of public fields. Seat arrays have a zero sentinel.
@@ -48,6 +50,9 @@ type SeatView struct {
 	Discard       int
 	Market        MarketView
 	Trades        []Exchange
+	// Rules counts what each house rule did. Events has its latest entries.
+	Rules  []RuleStat
+	Events []RuleEvent
 }
 
 type position struct {
@@ -59,13 +64,15 @@ type position struct {
 	Menu           []json.RawMessage
 	Bank, Goods    [][]int
 	Progress       struct{ Hands [][]string }
+	RuleEvents     []ruleNote
+	RuleStats      map[string]map[string]ruleCount
 }
 
 // View returns a read-only snapshot for an authenticated seat. Seat zero
 // and out-of-range seats receive only the public board.
 func (t *Table) View(seat int) SeatView {
 	p := &t.pos
-	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log}
+	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log, Rules: t.ruleStats(), Events: t.events}
 	if seat > 0 && seat < len(p.Bank) {
 		v.Seat = seat
 		v.Hand = p.Bank[seat]
@@ -89,7 +96,7 @@ func OpenTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte)
 	if err != nil {
 		return nil, err
 	}
-	t := &Table{session: *s, random: *rand.NewChaCha8(seed)}
+	t := &Table{session: *s, random: *rand.NewChaCha8(seed), rules: sel.HouseRules()}
 	combat := "off"
 	if sel.Module("conquestor/attack.star") != "" {
 		combat = "on"
@@ -192,6 +199,7 @@ func (t *Table) apply(op, data string) error {
 		if err = next.read(text); err != nil {
 			return err
 		}
+		next.noteRules()
 		p := &next.pos
 		switch {
 		case p.Won == 0 && len(p.ProgressRandom) > 0:

@@ -93,6 +93,32 @@ func TestLegacyStandardBundleExact(t *testing.T) {
 	}
 }
 
+// The rules released before house rules. Rooms and saved games name them by
+// these digests, computed from the engine as released.
+func TestPreDealtStandardBundleExact(t *testing.T) {
+	bundle := PreDealtStandardBundle()
+	if standardBundle(bundle) != bundle || bundle.Digest() == EmbeddedStandardBundle().Digest() {
+		t.Fatal("released sources selected a different adapter or Scout")
+	}
+	pin, err := bundle.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", pin.Digest()); got != "d6ea6f06ebb513750a948aeb8af11023983fabd0e65790a18e18c976124a7ff7" {
+		t.Fatal("released bundle changed", got)
+	}
+	if got := fmt.Sprintf("%x", pin.Fingerprint("pre-dealt-artifact", `["standard","off","place"]`)); got != "6930826ac9784bd988a7efe5651f2ded2d62c7d75b35c5cb0a9671e1659e3d32" {
+		t.Fatal("released fingerprint changed", got)
+	}
+	game := pin.Open()
+	run(t, &game, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	restored, err := pin.Restore(game.CommittedState())
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, &restored, "step", "0")
+}
+
 func TestPinnedStandardRejectsBadBridge(t *testing.T) {
 	b := EmbeddedStandardBundle()
 	b.Bridge = "invoke = 1"

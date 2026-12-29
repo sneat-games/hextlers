@@ -21,6 +21,8 @@ Feature specifications for this project.
 | [Scout bot](scout/README.md) | Implementing | Choose an ordinary action from a visible menu and negotiate exchanges with other seats or the bank. |
 | [Farm production](farm/README.md) | Implementing | Build beside your city or metropolis and earn one extra resource whenever that tile produces. |
 | [Iron World](iron-world/README.md) | Implementing | Add iron terrain and charge one iron for cities and new knights. |
+| [House rules](house-rules/README.md) | Implementing | Play with a rule from a folder. The game asks it questions, applies the answers and records what the rule did. |
+| [Storm Ports](storm-ports/README.md) | Implementing | When a seven is rolled, ports close for the rest of that turn. |
 | [Trading](trading/README.md) | Implementing | Exchange resources and commodities with the bank or other players. Control ports to earn better bank rates. |
 | [Progress cards](progress-cards/README.md) | Implementing | Declare card quantities, timing and rule bindings in extension manifests. Draw and play three progress decks in placed Guilds & Knights games. |
 

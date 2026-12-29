@@ -1,0 +1,172 @@
+package match
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sneat-games/hextlers/packs"
+)
+
+func openStorm(t *testing.T, dirs ...string) packs.Selection {
+	t.Helper()
+	sel, err := packs.OpenLocal(append([]string{"../packs/testdata/storm-ports"}, dirs...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sel
+}
+
+// Play whole games between Scouts. Count positions that quote a price below
+// four, on sevens and on other rolls, so that a rule which never runs cannot
+// pass. No settled bank trade may beat the quoted price.
+// specscore:verifies feature/house-rules#ac:bot-games
+// specscore:verifies feature/house-rules#ac:record
+func TestStormPortsBotGames(t *testing.T) {
+	plain, err := packs.Compose("standard,cities-and-knights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, mode string
+		sel        packs.Selection
+		closes     bool
+	}{
+		{"plain", "standard", plain, false},
+		{"storm", "standard", openStorm(t), true},
+		{"storm with farms", "standard", openStorm(t, "../packs/farm"), true},
+		{"storm with cities", "expansion", openStorm(t), true},
+	} {
+		var cheap, trades [2]int
+		counted := 0
+		for seed := range 9 {
+			game, err := OpenTable(tc.sel, tc.mode, 2+seed%3, 8, [32]byte{byte(seed)})
+			if err != nil {
+				t.Fatal(tc.name, err)
+			}
+			sevens, held := map[int]int{}, map[int]bool{}
+			for i := 0; game.View(0).Won == 0; i++ {
+				v := game.View(game.View(0).P)
+				seven := 0
+				if game.pos.Die == 7 {
+					seven = 1
+					if _, ok := sevens[v.Turn]; !ok {
+						sevens[v.Turn] = roller(v)
+						held[v.Turn] = holdsPort(v, roller(v))
+					}
+				}
+				want := [][]string(nil)
+				if tc.closes && seven == 1 {
+					want = [][]string{{"storm-ports", "Closed this turn"}}
+				}
+				if !slices.EqualFunc(v.Market.Closed, want, slices.Equal) {
+					t.Fatal(tc.name, seed, v.Dice, v.Market.Closed)
+				}
+				merchant := v.Merchant >= 0 && v.MerchantSeat == v.Seat
+				if v.Market.Open && !merchant && slices.ContainsFunc(v.Market.Rates, func(n int) bool { return n == 2 || n == 3 }) {
+					cheap[seven]++
+				}
+				if i == 4000 {
+					t.Fatal(tc.name, seed, "did not finish")
+				}
+				game.log = nil
+				if err := game.Scout(); err != nil {
+					t.Fatal(tc.name, seed, i, err)
+				}
+				for _, trade := range game.log {
+					trades[seven]++
+					if paid := slices.Max(trade.Give); paid < slices.Max(trade.Take)*v.Market.Rates[slices.Index(trade.Give, paid)] {
+						t.Fatal(tc.name, seed, trade, v.Market.Rates)
+					}
+				}
+			}
+			// The game's own counts must equal what an onlooker saw.
+			v := game.View(0)
+			if !tc.closes {
+				if v.Rules != nil || v.Events != nil {
+					t.Fatal(tc.name, v.Rules, v.Events)
+				}
+				continue
+			}
+			turns, ports := make([]int, len(v.Score)), make([]int, len(v.Score))
+			for turn, seat := range sevens {
+				turns[seat]++
+				if held[turn] {
+					ports[seat]++
+				}
+				counted++
+			}
+			got := v.Rules[0]
+			if len(v.Rules) != 1 || got.Rule != "storm-ports" || got.Text != "Turns with closed ports" || !slices.Equal(got.Turns, turns) || !slices.Equal(got.Held, ports) {
+				t.Fatal(tc.name, seed, got, turns, ports)
+			}
+			if len(v.Events) != min(16, len(sevens)) {
+				t.Fatal(tc.name, seed, v.Events, sevens)
+			}
+			for _, e := range v.Events {
+				if sevens[e.Turn] != e.Seat || e.Rule != "storm-ports" || e.Text != "Ports closed" {
+					t.Fatal(tc.name, seed, e, sevens)
+				}
+			}
+		}
+		t.Logf("%s: %d turns counted", tc.name, counted)
+		t.Logf("%s: port prices quoted on other rolls %d, on sevens %d; bank trades %d and %d", tc.name, cheap[0], cheap[1], trades[0], trades[1])
+		if cheap[0] == 0 || trades[0] == 0 || tc.closes != (cheap[1] == 0) || tc.closes != (counted > 0) {
+			t.Fatal(tc.name, cheap, trades)
+		}
+	}
+}
+
+// Work these out from public facts, not from the recorded ones.
+func roller(v SeatView) int { return (v.Turn-1)%(len(v.Score)-1) + 1 }
+
+func holdsPort(v SeatView, seat int) bool {
+	return slices.ContainsFunc(v.Market.Ports, func(port []int) bool {
+		return slices.ContainsFunc(port[:2], func(corner int) bool {
+			var owner, level int
+			_, _ = fmt.Sscanf(string(v.Sites[corner]), "[%d,%d", &owner, &level)
+			return owner == seat && level > 0
+		})
+	})
+}
+
+// specscore:verifies feature/house-rules#ac:load
+func TestHouseRuleFaults(t *testing.T) {
+	good, _ := os.ReadFile("../packs/testdata/storm-ports/storm.star")
+	for _, tc := range []struct{ source, want string }{
+		{"", `storm: its manifest records "ports", so define ports(facts)`},
+		{"ports = 1", "so define ports(facts)"},
+		{"def ports():\n    return None", "so define ports(facts)"},
+		{"def ports(facts:", "storm:"},
+		{"load('x.star','y')", "storm:"},
+		{"def ports(facts):\n    return facts['hands']", "hands"},
+		{"def ports(facts):\n    return 7 if facts['roll'] else None", "invalid ports answer"},
+		{"def ports(facts):\n    for a in range(9999999):\n        pass", "too many steps"},
+		{string(good), ""},
+	} {
+		sel := faulty{openStorm(t), tc.source}
+		s, err := bind(sel, bot, bridge)
+		if err == nil {
+			game := &Table{session: *s}
+			for _, call := range [][2]string{{"start", `["standard","off",2,"place",{"untilWon":6},["center",0,-1],"robber"]`}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"step", "0"}, {"roll", "[1,1]"}} {
+				if _, err = game.session.Run(call[0], call[1]); err != nil {
+					break
+				}
+			}
+		}
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%q: %v", tc.source, err)
+		}
+	}
+}
+
+type faulty struct {
+	packs.Selection
+	source string
+}
+
+func (f faulty) HouseRules() []packs.HouseRule {
+	return []packs.HouseRule{{ID: "storm", Source: f.source, Records: map[string]packs.Label{"ports": {Event: "Closed", Stat: "Closed"}}}}
+}
