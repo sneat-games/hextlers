@@ -30,7 +30,7 @@ type MarketView struct {
 	Offer              *Offer
 	// Closed names every house rule that closes the ports now, as its ID and
 	// its reason. Everyone may see it.
-	Closed [][]string
+	Closed [][]string `json:",omitempty"`
 }
 
 type marketState struct {

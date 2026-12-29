@@ -96,6 +96,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
 	scanner := bufio.NewScanner(in)
+	told := map[match.RuleEvent]bool{}
 	for result.Decisions < limit && table.View(0).Won == 0 {
 		if command == "play" {
 			seat := table.Awaiting(1)
@@ -114,6 +115,13 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
 		}
 		result.Decisions++
+		// One decision can carry the game through several bots' rolls.
+		for _, event := range table.View(0).Events {
+			if command == "play" && !told[event] {
+				told[event] = true
+				fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
+			}
+		}
 	}
 	v := table.View(0)
 	result.Winner, result.Score, result.Rules = v.Won, v.Score, v.Rules
@@ -134,14 +142,8 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 	fmt.Fprintf(out, "Turn %d · seat 1 · goal %d · scores %v · hand totals %v · dice %v\n", v.Turn, v.Goal, v.Score[1:], v.HandTotals[1:], v.Dice)
 	fmt.Fprintf(out, "Wood stone brick iron grain wool %v · goods %v · cards %v\n", v.Hand, v.Goods, v.ProgressCards)
 	fmt.Fprintf(out, "Acting seat %d · phase %q · merchant %d (seat %d) · played %q · revealed %v\n", v.P, v.Phase, v.Merchant, v.MerchantSeat, v.ProgressPlayed, v.Revealed)
-	for _, event := range v.Events {
-		// Bots play between two of your turns.
-		if event.Turn > v.Turn-len(v.Score)+1 {
-			fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
-		}
-	}
 	for _, closed := range v.Market.Closed {
-		fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", closed[1], title(closed[0]))
+		fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", visible(closed[1]), title(closed[0]))
 	}
 	if v.Market.Open || v.Market.Offer != nil {
 		fmt.Fprint(out, "Market (trade JSON) ")

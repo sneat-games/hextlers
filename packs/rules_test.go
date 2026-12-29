@@ -8,6 +8,7 @@ import (
 )
 
 // specscore:verifies feature/house-rules#ac:labels
+// specscore:verifies feature/house-rules#ac:isolation
 func TestHouseRuleManifest(t *testing.T) {
 	raw, err := os.ReadFile("testdata/storm-ports/manifest.json")
 	if err != nil {
@@ -30,6 +31,11 @@ func TestHouseRuleManifest(t *testing.T) {
 		{`"ports": {`, `"dice": {`, false},
 		{`"match.local@2", "match.house-rules@1"`, `"match.local@2"`, false},
 		{`"records": {`, `"recorded": {`, false},
+		// These would receive the match itself.
+		{`"name": "storm"`, `"name": "farm"`, false},
+		{`"name": "storm"`, `"name": "standard"`, false},
+		{`"id": "storm-ports"`, `"id": "conquestor"`, false},
+		{`"rule": "storm-ports#req:closed-ports"`, `"rule": "storm-ports#req:closed-ports", "override": "farm#req:farm"`, false},
 	} {
 		text := strings.Replace(string(raw), tc.from, tc.to, 1)
 		if tc.from != "" && text == string(raw) {
@@ -61,24 +67,38 @@ func TestOpenLocal(t *testing.T) {
 		t.Fatal("opened a missing folder")
 	}
 	// A changed policy still opens for play. Only the check compares it.
+	for _, tc := range []struct{ from, to, want string }{
+		{`roll == "7"`, `roll == "8"`, "storm-ports: 7 port ready: model"},
+		// The proven part stays right here. Only the answer to the game breaks.
+		{`return "Closed this turn"`, "return None", `storm-ports: ask ports 7: model "closed Closed this turn", rule "open"`},
+		{`return "Closed this turn"`, "return 7", `rule "closed "`},
+		{`return "Closed this turn"`, `return facts["hands"]`, "hands"},
+		{"def ports(", "def harbours(", "define ports(facts)"},
+	} {
+		checkChanged(t, storm, tc.from, tc.to, tc.want)
+	}
+	if _, r, err := CheckLocal(storm, "farm"); err != nil || r != (Report{Cases: 76, Evaluations: 44, Declared: 24}) {
+		t.Fatal(r, err)
+	}
+}
+
+func checkChanged(t *testing.T, storm, from, to, want string) {
+	t.Helper()
 	dir := t.TempDir()
 	for _, name := range []string{"manifest.json", "storm.star", "Storm.lean"} {
 		data, err := os.ReadFile(filepath.Join(storm, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := strings.Replace(string(data), `roll == "7"`, `roll == "8"`, 1)
+		text := strings.Replace(string(data), from, to, 1)
 		if err = os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err = OpenLocal(dir); err != nil {
+	if _, err := OpenLocal(dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = CheckLocal(dir, "farm"); err == nil || !strings.Contains(err.Error(), "storm-ports: 7 port ready: model") {
-		t.Fatal(err)
-	}
-	if _, r, err := CheckLocal(storm, "farm"); err != nil || r != (Report{Cases: 64, Evaluations: 32, Declared: 24}) {
-		t.Fatal(r, err)
+	if _, _, err := CheckLocal(dir); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatal(to, err)
 	}
 }

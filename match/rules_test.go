@@ -1,7 +1,9 @@
 package match
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -85,8 +87,10 @@ func TestStormPortsBotGames(t *testing.T) {
 			// The game's own counts must equal what an onlooker saw.
 			v := game.View(0)
 			if !tc.closes {
-				if v.Rules != nil || v.Events != nil {
-					t.Fatal(tc.name, v.Rules, v.Events)
+				// Games without house rules look exactly as before.
+				raw, _ := json.Marshal(v)
+				if s := string(raw); strings.Contains(s, "Rules") || strings.Contains(s, "Events") || strings.Contains(s, "Closed") {
+					t.Fatal(tc.name, s)
 				}
 				continue
 			}
@@ -102,13 +106,12 @@ func TestStormPortsBotGames(t *testing.T) {
 			if len(v.Rules) != 1 || got.Rule != "storm-ports" || got.Text != "Turns with closed ports" || !slices.Equal(got.Turns, turns) || !slices.Equal(got.Held, ports) {
 				t.Fatal(tc.name, seed, got, turns, ports)
 			}
-			if len(v.Events) != min(16, len(sevens)) {
-				t.Fatal(tc.name, seed, v.Events, sevens)
+			var events []RuleEvent
+			for _, turn := range slices.Sorted(maps.Keys(sevens)) {
+				events = append(events, RuleEvent{turn, sevens[turn], "storm-ports", "Ports closed"})
 			}
-			for _, e := range v.Events {
-				if sevens[e.Turn] != e.Seat || e.Rule != "storm-ports" || e.Text != "Ports closed" {
-					t.Fatal(tc.name, seed, e, sevens)
-				}
+			if !slices.Equal(v.Events, events[max(0, len(events)-16):]) {
+				t.Fatal(tc.name, seed, v.Events, events)
 			}
 		}
 		t.Logf("%s: %d turns counted", tc.name, counted)

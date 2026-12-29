@@ -32,6 +32,10 @@ def decision : Decision → String
 
 def slot (ready : Bool) : String := if ready then "ready" else "spent"
 
+-- What the game is told when it asks whether the ports are open.
+def answer (roll : Nat) : String :=
+  if step roll true true == .closed then "closed Closed this turn" else "open"
+
 def main : IO Unit := do
   for roll in [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] do
     for port in [true, false] do
@@ -40,3 +44,5 @@ def main : IO Unit := do
         let d := step roll port ready
         let event := if d == .free then "|storm-ports#req:closed-ports storm-ports.open " ++ facts else ""
         IO.println s!"{facts} {slot ready}|{decision d}|{slot (nextSlot roll port ready)}{event}"
+  for roll in [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] do
+    IO.println s!"ask ports {roll}|{answer roll}"

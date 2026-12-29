@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/sneat-games/hextlers/packs"
 )
@@ -16,9 +17,23 @@ var exit = os.Exit
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "hextler:", err)
+		fmt.Fprintln(os.Stderr, "hextler:", visible(err.Error()))
 		exit(1)
 	}
+}
+
+// visible writes out characters that could control the terminal. Rules from a
+// folder choose their own words, also in error messages.
+func visible(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		if r == '\n' || r == '\t' || unicode.IsPrint(r) {
+			b.WriteRune(r)
+		} else {
+			fmt.Fprintf(&b, "\\u%04x", r)
+		}
+	}
+	return b.String()
 }
 
 func run(args []string, w io.Writer) error {

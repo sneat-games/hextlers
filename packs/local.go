@@ -58,7 +58,7 @@ func openLocal(dirs []string) (Selection, []manifest, error) {
 		if _, ok := src[m.ID]; ok {
 			return Selection{}, nil, fmt.Errorf("two folders contain %s", m.ID)
 		}
-		provider := map[string]string{"develop": "cities-and-knights", "standard": "standard", "attack": "conquestor", "farm": "farm", "iron": "iron-world"}[m.Action.Name]
+		provider := matchHooks[m.Action.Name]
 		if m.house() {
 			provider = m.ID
 		}

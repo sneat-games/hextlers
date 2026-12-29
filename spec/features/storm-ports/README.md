@@ -31,7 +31,7 @@ While ports are closed, everyone sees *Closed this turn* and the name of the rul
 
 ### AC: every-roll
 
-**Given** no roll or any roll from 2 to 12, a port price or a regular one, and a ready or spent slot, **when** comparing the Lean model with the Starlark rule, **then** all 48 rows agree. Only a port price after a seven is refused. The proof covers every whole number, also those that dice cannot show.
+**Given** no roll or any roll from 2 to 12, a port price or a regular one, and a ready or spent slot, **when** comparing the Lean model with the Starlark rule, **then** all 48 rows agree. Only a port price after a seven is refused. The answer to the game's question agrees for each of those rolls too. The proof covers every whole number, also those that dice cannot show.
 
 ### AC: storm-turn
 

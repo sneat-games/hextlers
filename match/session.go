@@ -381,7 +381,7 @@ def invoke(raw, op, data):
 func (s *Session) Run(op, data string) (string, error) {
 	maxArgBytes := 128
 	if op == "start" && s.progress {
-		maxArgBytes = 256
+		maxArgBytes = maxStartBytes
 	}
 	if len(data) > maxArgBytes {
 		return "", fmt.Errorf("oversize argument")

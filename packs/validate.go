@@ -125,6 +125,12 @@ func (s Selection) compare(output string, b binding) (Report, error) {
 		}
 		report.Declared += s.Count(b.Action.Metric, out.Events)
 	}
+	asked, err := b.checkAnswers(expected)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Cases += asked
+	report.Evaluations += asked
 	if len(expected) != 0 || report.Declared != b.Successes {
 		return Report{}, fmt.Errorf("unexpected event count or domain: %+v, %d extra rows", report, len(expected))
 	}

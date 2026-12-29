@@ -25,6 +25,14 @@ A house rule is a pack that requires `match.house-rules@1`. It changes nothing b
 
 Compile each rule by itself, without files, network, clock, loader or host values. Its manifest lists the moments it answers under `records`. For each of them the policy defines a function with that name and one argument. Refuse a missing function before the game starts and name the rule and the function. Limit the steps of every call. A rule that fails, answers wrongly or takes too many steps ends the command with an error and leaves the match as it was.
 
+#### REQ: isolation
+
+Some built-in packs receive the whole match, hands included: Standard, Guilds & Knights, Conquestor, Farm and Iron World. A house rule must not take the ID or the action name of one, override another rule or declare progress cards. Refuse such a manifest before running any of its code.
+
+#### REQ: answers
+
+The proof covers the rule's decision, but the game acts on its answer. So the Lean model also prints the answer for no roll and for every roll from 2 to 12: `ask ports 7|closed` and the reason, or `ask ports 6|open`. Compare each with the policy.
+
 #### REQ: labels
 
 For every moment the manifest gives two labels in the author's words: `event` for the log and `stat` for the final statistics. Each is one line of 1 to 40 printable characters, without spaces at the ends. Refuse a pack with a missing or unknown moment, and refuse labels on a pack that is not a house rule. Labels are text from a stranger. Escape them wherever they are shown.
@@ -35,7 +43,7 @@ For every moment the manifest gives two labels in the author's words: `event` fo
 
 #### REQ: record
 
-Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. The terminal prints new events before a player's choice. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
+Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. A game without house rules has none of these fields. The terminal prints each event once, after the decision that led to it, and writes out control characters from a rule instead of sending them. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
 
 Online rooms play the pinned rules only and accept no house rule.
 
@@ -49,9 +57,17 @@ Online rooms play the pinned rules only and accept no house rule.
 
 **Given** labels that are empty, padded, longer than 40 characters, on two lines or that contain a hidden character, an unknown moment, or labels without the capability, **when** reading the manifest, **then** each is refused. Letters outside English are accepted.
 
+### AC: isolation
+
+**Given** a house rule whose action is called `farm` or `standard`, whose ID is `conquestor` or that overrides Farm, **when** reading its manifest, **then** it is refused.
+
+### AC: terminal
+
+**Given** games that stop after 20, 30 or 40 decisions or at the end, **when** played in the terminal, **then** the number of printed events equals the final counts. **Given** a message with an escape sequence, **when** printed, **then** the terminal shows its code and is not controlled by it.
+
 ### AC: folders
 
-**Given** Storm Ports and Farm in two folders, **when** opened together, **then** both are active. **Given** a copy of Storm Ports that closes ports on an eight, **when** opened for play, **then** it plays. **When** checked, **then** the check names the pack and the first case that differs from Lean.
+**Given** Storm Ports and Farm in two folders, **when** opened together, **then** both are active. **Given** a copy of Storm Ports that closes ports on an eight, **when** opened for play, **then** it plays. **When** checked, **then** the check names the pack and the first case that differs from Lean, also when only the answer to the game is wrong.
 
 ### AC: record
 

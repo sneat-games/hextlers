@@ -51,8 +51,8 @@ type SeatView struct {
 	Market        MarketView
 	Trades        []Exchange
 	// Rules counts what each house rule did. Events has its latest entries.
-	Rules  []RuleStat
-	Events []RuleEvent
+	Rules  []RuleStat  `json:",omitempty"`
+	Events []RuleEvent `json:",omitempty"`
 }
 
 type position struct {

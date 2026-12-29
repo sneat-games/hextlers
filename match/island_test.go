@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -174,6 +175,47 @@ func checkRelocation(t *testing.T, base, got snapshot, target, special, pip int)
 	for i, row := range got.Terrain {
 		if row[0] != resources[i] || row[1] != numbers[i] {
 			t.Fatalf("special tile %d at %d, tile %d got %v, want [%d %d]", special, target, i, row, resources[i], numbers[i])
+		}
+	}
+}
+
+// specscore:verifies feature/local-match#ac:dealt
+// The host passes a dealt island through unchanged in every combination of packs.
+func TestDealtIsland(t *testing.T) {
+	const tiles = `[[5,4],[1,6],[2,3],[4,10],[0,11],[4,4],[0,9],[0,8],[5,12],[2,5],[1,11],[5,6],[4,9],[1,10],[4,3],[2,5],[0,2],[5,8],[-1,0]]`
+	for _, mode := range []string{"standard", "expansion"} {
+		for _, farm := range []bool{false, true} {
+			for _, iron := range []bool{false, true} {
+				s, err := WithPacks(false, farm, iron)
+				if err != nil {
+					t.Fatal(err)
+				}
+				start := func(tiles string) string {
+					return fmt.Sprintf(`["%s","off",4,"place",12,["dealt",%s,[-1,-1,4,-1,1,0,-1,2,5]]]`, mode, tiles)
+				}
+				game := *s
+				x := run(t, &game, "start", start(tiles))
+				want := tiles
+				if iron {
+					want = strings.Replace(tiles, "[-1,0]", "[3,7]", 1)
+				}
+				if got := strings.ReplaceAll(fmt.Sprint(x.Terrain), " ", ","); got != want {
+					t.Fatal(mode, farm, iron, got)
+				}
+				if mode == "expansion" {
+					// New games also carry the longest goal and all three decks.
+					deck := "[17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0]"
+					full := strings.Replace(strings.TrimSuffix(start(tiles), "]"), "12", `{"untilWon":30}`, 1) + ",[" + deck + "," + deck + "," + deck + "]]"
+					placed := *s
+					if _, err := placed.StartLive(full); err != nil {
+						t.Fatal("with decks", farm, iron, len(full), err)
+					}
+				}
+				bad := *s
+				if _, err := bad.Run("start", start(strings.Replace(tiles, "[5,4]", "[5,6]", 1))); err == nil {
+					t.Fatal("accepted an illegal island")
+				}
+			}
 		}
 	}
 }
