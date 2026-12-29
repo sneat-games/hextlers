@@ -193,3 +193,59 @@ func TestWithRules(t *testing.T) {
 		t.Error("accepted the same rule twice")
 	}
 }
+
+// A shared rule plays exactly like the pack it was read from, for whole games
+// with the same dice and Scouts.
+// specscore:verifies feature/house-rules#ac:shared
+func TestWithAnswers(t *testing.T) {
+	metadata, err := os.ReadFile("../packs/storm-ports/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := os.ReadFile("../packs/storm-ports/storm.star")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := packs.ReadRule(metadata, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := WithAnswers(false, false, false, nil, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := 0
+	for seed := range byte(6) {
+		var games [2]*Table
+		for i := range games {
+			if games[i], err = OpenTable(openStorm(t), "standard", 3, 6, [32]byte{seed}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The second game continues with the answers instead of the policy.
+		games[1].session.runner = shared.runner
+		for i := 0; games[0].View(0).Won == 0; i++ {
+			for _, game := range games {
+				if err := game.Scout(); err != nil {
+					t.Fatal(seed, i, err)
+				}
+			}
+			if games[0].session.state != games[1].session.state {
+				t.Fatal("different games after decision", i, "with seed", seed)
+			}
+		}
+		closed += len(games[1].RuleEvents())
+	}
+	if closed < 5 {
+		t.Fatal("only", closed, "sevens")
+	}
+	if _, err := WithAnswers(false, false, false, []string{"storm-ports"}, read); err == nil || !strings.Contains(err.Error(), "two house rules") {
+		t.Fatal(err)
+	}
+	if _, err := WithAnswers(false, false, false, nil, read, read); err == nil {
+		t.Fatal("accepted the same shared rule twice")
+	}
+	if _, err := WithAnswers(false, false, false, nil, packs.Answers{}); err == nil {
+		t.Fatal("accepted no answers")
+	}
+}

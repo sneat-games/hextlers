@@ -114,22 +114,16 @@ func (b binding) checkAnswers(expected map[string]string) (int, error) {
 	}
 	count := 0
 	for _, moment := range slices.Sorted(maps.Keys(hooks)) {
-		for _, roll := range []int{0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
-			facts := starlark.NewDict(1)
-			_ = facts.SetKey(starlark.String("roll"), starlark.MakeInt(roll))
-			answer, err := starlark.Call(thread, hooks[moment], starlark.Tuple{facts}, nil)
-			if err != nil {
-				return 0, err
-			}
+		said, err := ask(thread, moment, hooks[moment])
+		if err != nil {
+			return 0, err
+		}
+		for i, reason := range said {
 			got := "open"
-			if answer != starlark.None {
-				reason, _ := starlark.AsString(answer)
-				if !plainLine(reason, 60) {
-					return 0, fmt.Errorf("invalid %s answer %s", moment, answer)
-				}
+			if reason != "" {
 				got = "closed " + reason
 			}
-			key := fmt.Sprintf("ask %s %d", moment, roll)
+			key := fmt.Sprintf("ask %s %d", moment, askedRolls[i])
 			if got != expected[key] {
 				return 0, fmt.Errorf("%s: model %q, rule %q", key, expected[key], got)
 			}

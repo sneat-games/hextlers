@@ -41,6 +41,12 @@ For every moment the manifest gives two labels in the author's words: `event` fo
 
 `hextler play` and `hextler simulate` take `-extension` with a folder, once for each extension. Use the folder in place of a built-in pack with the same ID. Refuse two folders with the same ID and any pack that the game cannot use. `play` never runs Lean. `simulate` first compares every folder with its Lean model, so use it only for folders you trust. Read each file once, so that the checked rule is the one that plays. Report the revision and SHA-256 digest of every pack.
 
+#### REQ: shared
+
+A game can use a rule from a stranger without running the author's code in the match. Read it first: accept a manifest of at most 16 KB and a policy of at most 32 KB that need nothing but the local match and house rules. Ask the rule once for no roll and once for every roll from 2 to 12, the only facts it can be given. Keep its ID, revision, labels and these answers, and drop the code. The step limit bounds neither memory nor one huge calculation, so the host reads the rule where it can end it, such as a separate worker with a memory limit.
+
+Check the answers again when a match starts, because they can come from a saved file. Then write a policy that only repeats them. The game is the same as with the author's policy. Refuse a shared rule with the ID of another rule in the match. Reading never runs Lean, so say that the rule is not checked.
+
 #### REQ: record
 
 Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. A game without house rules has none of these fields. The terminal prints each event once, after the decision that led to it, and writes out control characters from a rule instead of sending them. Further lines of an error are indented. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
@@ -72,6 +78,10 @@ Online rooms play the pinned rules only and accept no house rule yet.
 ### AC: terminal
 
 **Given** games that stop after 20, 30 or 40 decisions or at the end, **when** played in the terminal, **then** the number of printed events equals the final counts. **Given** a message with an escape sequence, **when** printed, **then** the terminal shows its code and is not controlled by it.
+
+### AC: shared
+
+**Given** Storm Ports as a pack and as answers, **when** both play a game with the same dice, **then** every position is the same. **Given** a rule that is too large, needs Conquestor, has no function, loads a file, never ends or answers with a number, an empty text or two lines, **when** read, **then** it is refused with the cause. **Given** saved answers with the ID of Farm, a missing answer, a long text or a control character, **when** a match starts, **then** it is refused. Text that looks like code stays text.
 
 ### AC: folders
 
