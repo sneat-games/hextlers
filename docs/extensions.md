@@ -13,6 +13,7 @@ Creating an extension does not add it to hextlers.com. Official packs are review
 | Conquestor | [hextlers-ext-conquestor](https://github.com/sneat-games/hextlers-ext-conquestor) |
 | Farm | [hextlers-ext-farm](https://github.com/sneat-games/hextlers-ext-farm) |
 | Iron World | [hextlers-ext-iron-world](https://github.com/sneat-games/hextlers-ext-iron-world) |
+| Storm Ports | [hextlers-ext-storm-ports](https://github.com/sneat-games/hextlers-ext-storm-ports) |
 | Scout bot | [hextlers-bot-scout](https://github.com/sneat-games/hextlers-bot-scout) |
 
 ## Update a pinned copy

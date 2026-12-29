@@ -72,7 +72,7 @@ type position struct {
 // and out-of-range seats receive only the public board.
 func (t *Table) View(seat int) SeatView {
 	p := &t.pos
-	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log, Rules: t.ruleStats(), Events: t.events}
+	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log, Rules: t.ruleStats(), Events: t.events[max(0, len(t.events)-16):]}
 	if seat > 0 && seat < len(p.Bank) {
 		v.Seat = seat
 		v.Hand = p.Bank[seat]

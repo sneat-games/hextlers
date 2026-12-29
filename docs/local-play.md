@@ -14,19 +14,19 @@ Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knig
 ## Play with your own rule
 
 ```sh
-./hextler play -extension packs/testdata/storm-ports -goal 6
+./hextler play -extension packs/storm-ports -goal 6
 ```
 
 This game uses [Storm Ports](../spec/features/storm-ports/README.md): when a seven is rolled, ports close for the rest of that turn. The terminal says when that happens and why. The last line counts the turns with closed ports for each seat. Repeat `-extension` to add more folders, for example `-extension packs/farm`.
 
-A [house rule](../spec/features/house-rules/README.md) is a folder with three files. The [manifest](../packs/testdata/storm-ports/manifest.json) names it, the [Starlark policy](../packs/testdata/storm-ports/storm.star) answers the game's questions and the [Lean model](../packs/testdata/storm-ports/Storm.lean) describes the same rule for a proof. The first question is whether ports are open. `play` runs only the Starlark policy, which has no access to files or the network. It limits steps but not memory.
+A [house rule](../spec/features/house-rules/README.md) is a folder with three files. The [manifest](../packs/storm-ports/manifest.json) names it, the [Starlark policy](../packs/storm-ports/storm.star) answers the game's questions and the [Lean model](../packs/storm-ports/Storm.lean) describes the same rule for a proof. The first question is whether ports are open. `play` runs only the Starlark policy, which has no access to files or the network. It limits steps but not memory.
 
 ## Check a trusted extension
 
 ```sh
 ./hextler simulate -seed 7 -goal 4
 ./hextler simulate -extension packs/farm -seed 7
-./hextler simulate -extension packs/testdata/storm-ports -extension packs/farm -seed 7
+./hextler simulate -extension packs/storm-ports -extension packs/farm -seed 7
 ./hextler simulate -extension packs/testdata/override-example -seed 7
 ```
 

@@ -23,13 +23,19 @@ func main() {
 }
 
 // visible writes out characters that could control the terminal. Rules from a
-// folder choose their own words, also in error messages.
+// folder choose their own words, also in error messages. Further lines are
+// indented, so that none looks like one of ours.
 func visible(text string) string {
 	var b strings.Builder
 	for _, r := range text {
-		if r == '\n' || r == '\t' || unicode.IsPrint(r) {
+		switch {
+		case r == '\n':
+			b.WriteString("\n    ")
+		case unicode.IsPrint(r):
 			b.WriteRune(r)
-		} else {
+		case r > 0xffff:
+			fmt.Fprintf(&b, "\\U%08x", r)
+		default:
 			fmt.Fprintf(&b, "\\u%04x", r)
 		}
 	}

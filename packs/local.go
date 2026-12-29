@@ -6,22 +6,24 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 )
 
-// Use local packs in place of their embedded counterparts. Everything else,
-// including prerequisites of an override, stays pinned to this build.
-type localSource map[string]fs.FS
-
-func (src localSource) Open(name string) (fs.File, error) {
-	id, path, _ := strings.Cut(name, "/")
-	if dir, ok := src[id]; ok {
-		return dir.Open(path)
-	}
-	return catalog.Open(name)
+// localSource uses local packs in place of their embedded counterparts.
+// Everything else, including prerequisites of an override, stays pinned to this
+// build. Each file is read once, so what was checked is what plays.
+type localSource struct {
+	fs.FS
+	files map[string][]byte
 }
 
-func readLocal(dir string) (manifest, error) {
+func (src localSource) ReadFile(name string) ([]byte, error) {
+	if data, ok := src.files[name]; ok {
+		return data, nil
+	}
+	return fs.ReadFile(src.FS, name)
+}
+
+func (src localSource) read(dir string) (manifest, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	var m manifest
 	if err != nil {
@@ -29,6 +31,16 @@ func readLocal(dir string) (manifest, error) {
 	}
 	if err = decodeManifest(raw, &m); err != nil || m.Action == nil || !m.valid() {
 		return m, fmt.Errorf("invalid gameplay manifest in %s", dir)
+	}
+	if _, ok := src.files[m.ID+"/manifest.json"]; ok {
+		return m, fmt.Errorf("two folders contain %s", m.ID)
+	}
+	src.files[m.ID+"/manifest.json"] = raw
+	star, model := ruleFiles(m.Action.Name)
+	for _, name := range []string{star, model} {
+		// A missing file stays empty here, so that no bundled one replaces it.
+		data, _ := os.ReadFile(filepath.Join(dir, name))
+		src.files[m.ID+"/"+name] = data
 	}
 	return m, nil
 }
@@ -42,7 +54,7 @@ func OpenLocal(dirs ...string) (Selection, error) {
 }
 
 func openLocal(dirs []string) (Selection, []manifest, error) {
-	src := localSource{}
+	src := localSource{catalog, map[string][]byte{}}
 	var local []manifest
 	ids := []string{"standard", "cities-and-knights"}
 	add := func(id string) {
@@ -51,12 +63,9 @@ func openLocal(dirs []string) (Selection, []manifest, error) {
 		}
 	}
 	for _, dir := range dirs {
-		m, err := readLocal(dir)
+		m, err := src.read(dir)
 		if err != nil {
 			return Selection{}, nil, err
-		}
-		if _, ok := src[m.ID]; ok {
-			return Selection{}, nil, fmt.Errorf("two folders contain %s", m.ID)
 		}
 		provider := matchHooks[m.Action.Name]
 		if m.house() {
@@ -67,7 +76,6 @@ func openLocal(dirs []string) (Selection, []manifest, error) {
 		}
 		add(provider)
 		add(m.ID)
-		src[m.ID] = os.DirFS(dir)
 		local = append(local, m)
 	}
 	// Every optional bundled provider currently depends only on the two

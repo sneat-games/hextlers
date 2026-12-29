@@ -114,12 +114,12 @@ packs/rules_test.go
 packs/standard/Standard.lean
 packs/standard/manifest.json
 packs/standard/standard.star
+packs/storm-ports/Storm.lean
+packs/storm-ports/manifest.json
+packs/storm-ports/storm.star
 packs/testdata/override-example/Attack.lean
 packs/testdata/override-example/attack.star
 packs/testdata/override-example/manifest.json
-packs/testdata/storm-ports/Storm.lean
-packs/testdata/storm-ports/manifest.json
-packs/testdata/storm-ports/storm.star
 packs/testdata/training/manifest.json
 packs/validate.go
 packs/validate_test.go

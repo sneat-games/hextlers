@@ -29,14 +29,14 @@ The first attack is refused, because a knight must outrank its target. The secon
 With [Lean 4.36.0](https://github.com/leanprover/lean4/releases/tag/v4.36.0) installed, compare the packs with their formal models:
 
 ```sh
-./hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world validate all
+./hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world,storm-ports validate all
 ```
 
 ## Play locally
 
 ```sh
 ./hextler play -goal 4
-./hextler play -extension packs/testdata/storm-ports
+./hextler play -extension packs/storm-ports
 ./hextler simulate -extension packs/farm -seed 7
 ./hextler serve -seats 3 -humans 2
 ```

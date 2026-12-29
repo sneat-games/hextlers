@@ -31,7 +31,7 @@ Some built-in packs receive the whole match, hands included: Standard, Guilds & 
 
 #### REQ: answers
 
-The proof covers the rule's decision, but the game acts on its answer. So the Lean model also prints the answer for no roll and for every roll from 2 to 12: `ask ports 7|closed` and the reason, or `ask ports 6|open`. Compare each with the policy.
+The proof covers the rule's decision, but the game acts on its answer. So the Lean model also prints the answer for no roll and for every roll from 2 to 12: `ask ports 7|closed` and the reason, or `ask ports 6|open`. Compare each with the policy. Compile and call the rule for this check exactly as in a game, so that a rule cannot pass the one and fail the other.
 
 #### REQ: labels
 
@@ -39,13 +39,17 @@ For every moment the manifest gives two labels in the author's words: `event` fo
 
 #### REQ: folders
 
-`hextler play` and `hextler simulate` take `-extension` with a folder, once for each extension. Use the folder in place of a built-in pack with the same ID. Refuse two folders with the same ID and any pack that the game cannot use. `play` never runs Lean. `simulate` first compares every folder with its Lean model, so use it only for folders you trust. Report the revision and SHA-256 digest of every pack.
+`hextler play` and `hextler simulate` take `-extension` with a folder, once for each extension. Use the folder in place of a built-in pack with the same ID. Refuse two folders with the same ID and any pack that the game cannot use. `play` never runs Lean. `simulate` first compares every folder with its Lean model, so use it only for folders you trust. Read each file once, so that the checked rule is the one that plays. Report the revision and SHA-256 digest of every pack.
 
 #### REQ: record
 
-Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. A game without house rules has none of these fields. The terminal prints each event once, after the decision that led to it, and writes out control characters from a rule instead of sending them. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
+Show the latest 16 events to every seat, with the turn, the seat whose turn it was, the rule and its label. Show for each rule and seat the counted turns and in how many of them the seat held a port. Both come from [what Standard recorded](../local-match/README.md#req-rule-events), never from the rule. A game without house rules has none of these fields. The terminal prints each event once, after the decision that led to it, and writes out control characters from a rule instead of sending them. Further lines of an error are indented. The final report contains the counts. Keep them in the game. Nothing is sent anywhere.
 
-Online rooms play the pinned rules only and accept no house rule.
+#### REQ: official
+
+Reviewed house rules are bundled like other [public extensions](../public-extensions/README.md). A host starts a match with their IDs. Refuse an unknown ID, a pack that is not a house rule and the same ID twice.
+
+Online rooms play the pinned rules only and accept no house rule yet.
 
 ## Acceptance Criteria
 
@@ -56,6 +60,10 @@ Online rooms play the pinned rules only and accept no house rule.
 ### AC: labels
 
 **Given** labels that are empty, padded, longer than 40 characters, on two lines or that contain a hidden character, an unknown moment, or labels without the capability, **when** reading the manifest, **then** each is refused. Letters outside English are accepted.
+
+### AC: official
+
+**Given** Storm Ports by its ID together with Farm, **when** a match starts, **then** its state names the rule and has its counts. **Given** the ID of Farm, an unknown ID, two IDs in one text or the same ID twice, **when** starting, **then** it is refused.
 
 ### AC: isolation
 

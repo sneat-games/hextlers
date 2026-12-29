@@ -15,6 +15,7 @@ SOURCES = {
     "farm": ("farm", "farm", set()),
     "iron-world": ("iron-world", "iron", set()),
     "scout": ("scout", "choose", set()),
+    "storm-ports": ("storm-ports", "storm", set()),
     "standard": ("local-match", "standard", set()),
     "cities-and-knights": ("cities-and-knights", "develop", set()),
     "conquestor": ("conquestor-attack", "attack",

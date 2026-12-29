@@ -96,7 +96,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
 	scanner := bufio.NewScanner(in)
-	told := map[match.RuleEvent]bool{}
+	told := 0
 	for result.Decisions < limit && table.View(0).Won == 0 {
 		if command == "play" {
 			seat := table.Awaiting(1)
@@ -116,11 +116,12 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		}
 		result.Decisions++
 		// One decision can carry the game through several bots' rolls.
-		for _, event := range table.View(0).Events {
-			if command == "play" && !told[event] {
-				told[event] = true
+		if command == "play" {
+			events := table.RuleEvents()
+			for _, event := range events[told:] {
 				fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
 			}
+			told = len(events)
 		}
 	}
 	v := table.View(0)
@@ -146,8 +147,8 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 		fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", visible(closed[1]), title(closed[0]))
 	}
 	if v.Market.Open || v.Market.Offer != nil {
-		fmt.Fprint(out, "Market (trade JSON) ")
-		_ = json.NewEncoder(out).Encode(v.Market)
+		market, _ := json.Marshal(v.Market)
+		fmt.Fprintf(out, "Market (trade JSON) %s\n", visible(string(market)))
 	}
 	for i, move := range v.Menu {
 		fmt.Fprintf(out, "%d %s\n", i, move)

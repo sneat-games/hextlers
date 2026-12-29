@@ -14,7 +14,7 @@ import (
 
 func openStorm(t *testing.T, dirs ...string) packs.Selection {
 	t.Helper()
-	sel, err := packs.OpenLocal(append([]string{"../packs/testdata/storm-ports"}, dirs...)...)
+	sel, err := packs.OpenLocal(append([]string{"../packs/storm-ports"}, dirs...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,8 +110,8 @@ func TestStormPortsBotGames(t *testing.T) {
 			for _, turn := range slices.Sorted(maps.Keys(sevens)) {
 				events = append(events, RuleEvent{turn, sevens[turn], "storm-ports", "Ports closed"})
 			}
-			if !slices.Equal(v.Events, events[max(0, len(events)-16):]) {
-				t.Fatal(tc.name, seed, v.Events, events)
+			if all := game.RuleEvents(); !slices.Equal(all, events) || !slices.Equal(v.Events, events[max(0, len(events)-16):]) {
+				t.Fatal(tc.name, seed, v.Events, all, events)
 			}
 		}
 		t.Logf("%s: %d turns counted", tc.name, counted)
@@ -137,7 +137,7 @@ func holdsPort(v SeatView, seat int) bool {
 
 // specscore:verifies feature/house-rules#ac:load
 func TestHouseRuleFaults(t *testing.T) {
-	good, _ := os.ReadFile("../packs/testdata/storm-ports/storm.star")
+	good, _ := os.ReadFile("../packs/storm-ports/storm.star")
 	for _, tc := range []struct{ source, want string }{
 		{"", `storm: its manifest records "ports", so define ports(facts)`},
 		{"ports = 1", "so define ports(facts)"},
@@ -172,4 +172,24 @@ type faulty struct {
 
 func (f faulty) HouseRules() []packs.HouseRule {
 	return []packs.HouseRule{{ID: "storm", Source: f.source, Records: map[string]packs.Label{"ports": {Event: "Closed", Stat: "Closed"}}}}
+}
+
+// specscore:verifies feature/house-rules#ac:official
+func TestWithRules(t *testing.T) {
+	s, err := WithRules(false, true, false, "storm-ports")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	if state := s.CommittedState(); !strings.Contains(state, `"rules":["storm-ports"]`) || !strings.Contains(state, `"ruleStats":{"storm-ports":`) {
+		t.Fatal(state)
+	}
+	for _, id := range []string{"farm", "conquestor", "missing", "storm-ports,farm", ""} {
+		if _, err := WithRules(false, false, false, id); err == nil {
+			t.Error("accepted", id)
+		}
+	}
+	if _, err := WithRules(false, false, false, "storm-ports", "storm-ports"); err == nil {
+		t.Error("accepted the same rule twice")
+	}
 }

@@ -41,4 +41,4 @@ awk '
     print "Go statement coverage: 100% (" statements " of " statements ")"
   }
 ' "$coverage_dir/statements.out"
-go run ./cmd/hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world validate all
+go run ./cmd/hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world,storm-ports validate all

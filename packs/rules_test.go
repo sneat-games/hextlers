@@ -10,7 +10,7 @@ import (
 // specscore:verifies feature/house-rules#ac:labels
 // specscore:verifies feature/house-rules#ac:isolation
 func TestHouseRuleManifest(t *testing.T) {
-	raw, err := os.ReadFile("testdata/storm-ports/manifest.json")
+	raw, err := os.ReadFile("storm-ports/manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,16 @@ func TestHouseRuleManifest(t *testing.T) {
 
 // specscore:verifies feature/house-rules#ac:folders
 func TestOpenLocal(t *testing.T) {
-	const storm = "testdata/storm-ports"
+	const storm = "storm-ports"
+	// What passed the check is what plays, even if the folder changes meanwhile.
+	src := localSource{catalog, map[string][]byte{}}
+	if _, err := src.read(storm); err != nil {
+		t.Fatal(err)
+	}
+	src.files["storm-ports/storm.star"] = []byte("snapshot")
+	if data, err := src.ReadFile("storm-ports/storm.star"); err != nil || string(data) != "snapshot" {
+		t.Fatal(string(data), err)
+	}
 	s, err := OpenLocal(storm, "farm")
 	if err != nil {
 		t.Fatal(err)
@@ -71,9 +80,14 @@ func TestOpenLocal(t *testing.T) {
 		{`roll == "7"`, `roll == "8"`, "storm-ports: 7 port ready: model"},
 		// The proven part stays right here. Only the answer to the game breaks.
 		{`return "Closed this turn"`, "return None", `storm-ports: ask ports 7: model "closed Closed this turn", rule "open"`},
-		{`return "Closed this turn"`, "return 7", `rule "closed "`},
+		{`return "Closed this turn"`, "return 7", "invalid ports answer 7"},
 		{`return "Closed this turn"`, `return facts["hands"]`, "hands"},
-		{"def ports(", "def harbours(", "define ports(facts)"},
+		{"def ports(", "def harbours(", "so define ports(facts)"},
+		// The game would refuse these too.
+		{"def ports(facts)", "def ports(facts, more=1)", "so define ports(facts)"},
+		{`return "Closed this turn"`, `print("probe")`, "no console"},
+		{`return "Closed this turn"`, `return "a\u00adb"`, "invalid ports answer"},
+		{"def propose(", "load('x.star', 'y')\ndef propose(", "storm-ports:"},
 	} {
 		checkChanged(t, storm, tc.from, tc.to, tc.want)
 	}

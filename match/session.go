@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/sneat-games/hextlers/packs"
 	sj "go.starlark.net/lib/json"
@@ -45,6 +46,12 @@ func New(combat bool) (*Session, error) {
 
 // WithPacks locks the optional providers for the lifetime of a game.
 func WithPacks(combat, farm, iron bool) (*Session, error) {
+	return WithRules(combat, farm, iron)
+}
+
+// WithRules also locks bundled house rules, named by their IDs.
+// specscore:implements feature/house-rules#req:official
+func WithRules(combat, farm, iron bool, rules ...string) (*Session, error) {
 	ids := "standard,cities-and-knights"
 	if combat {
 		ids += ",conquestor"
@@ -55,13 +62,17 @@ func WithPacks(combat, farm, iron bool) (*Session, error) {
 	if iron {
 		ids += ",iron-world"
 	}
-	return compose(ids)
-}
-
-func compose(ids string) (*Session, error) {
+	for _, id := range rules {
+		ids += "," + id
+	}
 	sel, err := packs.Compose(ids)
 	if err != nil {
 		return nil, err
+	}
+	for _, id := range rules {
+		if !slices.ContainsFunc(sel.HouseRules(), func(r packs.HouseRule) bool { return r.ID == id }) {
+			return nil, fmt.Errorf("%q is not a house rule", id)
+		}
 	}
 	return bind(sel, bot, bridge)
 }

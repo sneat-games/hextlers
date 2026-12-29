@@ -28,10 +28,10 @@ func TestLocalCommands(t *testing.T) {
 	for _, tc := range []struct{ args, input, want string }{
 		{"simulate -mode expansion -limit 2", "", `"Winner":0`},
 		{"simulate -extension ../../packs/farm -goal 4", "", `"cases":16`},
-		{"simulate -extension ../../packs/testdata/storm-ports -extension ../../packs/farm -goal 6 -seed 7", "", `"cases":76`},
-		{"play -extension ../../packs/testdata/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), `"Rules":[{"Rule":"storm-ports","Text":"Turns with closed ports","Turns":[0,`},
-		{"play -extension ../../packs/testdata/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "· Ports closed · Storm Ports\n"},
-		{"play -extension ../../packs/testdata/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "Ports: Closed this turn · Storm Ports. The bank still trades four for one."},
+		{"simulate -extension ../../packs/storm-ports -extension ../../packs/farm -goal 6 -seed 7", "", `"cases":76`},
+		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), `"Rules":[{"Rule":"storm-ports","Text":"Turns with closed ports","Turns":[0,`},
+		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "· Ports closed · Storm Ports\n"},
+		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "Ports: Closed this turn · Storm Ports. The bank still trades four for one."},
 		{"play -goal 4 -limit 1", "board\n-1\n0\n", "That choice is unavailable."},
 		{"play -limit 9", "0\n0\n0\n0\ntrade {}\ntrade " + `{"Op":"offer","Peers":[2],"Give":[1,0,0,0,0,0,0,0,0],"Take":[0,1,0,0,0,0,0,0,0]}` + "\n", "Trade unavailable."},
 		{"play -goal 4", strings.Repeat("scout\n", 100), `"Winner":1`},
@@ -45,7 +45,7 @@ func TestLocalCommands(t *testing.T) {
 
 // specscore:verifies feature/house-rules#ac:terminal
 func TestVisible(t *testing.T) {
-	if got := visible("Häfen\tzu\n\x1b[2J\u202e\u009b"); got != "Häfen\tzu\n\\u001b[2J\\u202e\\u009b" {
+	if got := visible("Häfen\tzu\nTurn 1\x1b[2J\u202e\u00ad\U000e0041"); got != "Häfen\\u0009zu\n    Turn 1\\u001b[2J\\u202e\\u00ad\\U000e0041" {
 		t.Fatal(got)
 	}
 }
@@ -56,7 +56,7 @@ func TestEventsPrintedOnce(t *testing.T) {
 	seen := 0
 	for _, limit := range []string{"20", "30", "40", "2000"} {
 		var out strings.Builder
-		args := strings.Fields("play -extension ../../packs/testdata/storm-ports -goal 8 -seed 7 -limit " + limit)
+		args := strings.Fields("play -extension ../../packs/storm-ports -goal 8 -seed 7 -limit " + limit)
 		if err := local(t.Context(), args, strings.NewReader(strings.Repeat("scout\n", 2000)), &out); err != nil {
 			t.Fatal(err)
 		}
