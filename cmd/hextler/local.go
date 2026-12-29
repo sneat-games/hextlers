@@ -119,7 +119,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		if command == "play" {
 			events := table.RuleEvents()
 			for _, event := range events[told:] {
-				fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
+				_, _ = fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
 			}
 			told = len(events)
 		}
@@ -140,21 +140,21 @@ func title(id string) string {
 
 func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 	v := table.View(1)
-	fmt.Fprintf(out, "Turn %d · seat 1 · goal %d · scores %v · hand totals %v · dice %v\n", v.Turn, v.Goal, v.Score[1:], v.HandTotals[1:], v.Dice)
-	fmt.Fprintf(out, "Wood stone brick iron grain wool %v · goods %v · cards %v\n", v.Hand, v.Goods, v.ProgressCards)
-	fmt.Fprintf(out, "Acting seat %d · phase %q · merchant %d (seat %d) · played %q · revealed %v\n", v.P, v.Phase, v.Merchant, v.MerchantSeat, v.ProgressPlayed, v.Revealed)
+	_, _ = fmt.Fprintf(out, "Turn %d · seat 1 · goal %d · scores %v · hand totals %v · dice %v\n", v.Turn, v.Goal, v.Score[1:], v.HandTotals[1:], v.Dice)
+	_, _ = fmt.Fprintf(out, "Wood stone brick iron grain wool %v · goods %v · cards %v\n", v.Hand, v.Goods, v.ProgressCards)
+	_, _ = fmt.Fprintf(out, "Acting seat %d · phase %q · merchant %d (seat %d) · played %q · revealed %v\n", v.P, v.Phase, v.Merchant, v.MerchantSeat, v.ProgressPlayed, v.Revealed)
 	for _, closed := range v.Market.Closed {
-		fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", visible(closed[1]), title(closed[0]))
+		_, _ = fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", visible(closed[1]), title(closed[0]))
 	}
 	if v.Market.Open || v.Market.Offer != nil {
 		market, _ := json.Marshal(v.Market)
-		fmt.Fprintf(out, "Market (trade JSON) %s\n", visible(string(market)))
+		_, _ = fmt.Fprintf(out, "Market (trade JSON) %s\n", visible(string(market)))
 	}
 	for i, move := range v.Menu {
-		fmt.Fprintf(out, "%d %s\n", i, move)
+		_, _ = fmt.Fprintf(out, "%d %s\n", i, move)
 	}
 	for {
-		fmt.Fprint(out, "Choose a number, trade, board, scout or quit > ")
+		_, _ = fmt.Fprint(out, "Choose a number, trade, board, scout or quit > ")
 		if !scanner.Scan() {
 			return errors.New("input ended before a choice")
 		}
@@ -164,17 +164,17 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 			if len(raw) <= 1024 && jsonv2.Unmarshal([]byte(raw), &c, jsonv2.RejectUnknownMembers(true)) == nil && table.Trade(1, c) == nil {
 				return nil
 			}
-			fmt.Fprintln(out, "Trade unavailable.")
+			_, _ = fmt.Fprintln(out, "Trade unavailable.")
 			continue
 		}
 		switch input {
 		case "board":
 			for i, terrain := range v.Terrain {
-				fmt.Fprintf(out, "Tile %d · resource %d · roll %d · sites %v\n", i, terrain[0], terrain[1], v.Tiles[i])
+				_, _ = fmt.Fprintf(out, "Tile %d · resource %d · roll %d · sites %v\n", i, terrain[0], terrain[1], v.Tiles[i])
 			}
-			fmt.Fprintf(out, "Robber %d · roads %v\n", v.Robber, v.Roads)
+			_, _ = fmt.Fprintf(out, "Robber %d · roads %v\n", v.Robber, v.Roads)
 			for i, site := range v.Sites {
-				fmt.Fprintf(out, "%d %s\n", i, site)
+				_, _ = fmt.Fprintf(out, "%d %s\n", i, site)
 			}
 		case "scout":
 			return table.ScoutTrade(1)
@@ -185,7 +185,7 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 			if err == nil && i >= 0 && i < len(v.Menu) {
 				return table.Step(i)
 			}
-			fmt.Fprintln(out, "That choice is unavailable.")
+			_, _ = fmt.Fprintln(out, "That choice is unavailable.")
 		}
 	}
 }
