@@ -32,11 +32,15 @@ With [Lean 4.36.0](https://github.com/leanprover/lean4/releases/tag/v4.36.0) ins
 ./hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world validate all
 ```
 
-## What is planned
+## Play locally
 
-- Play a full match against bots in the terminal.
-- Test an extension folder, including bot games that play it to the end.
-- Run a local server that friends can join.
+```sh
+./hextler play -goal 4
+./hextler simulate -extension packs/farm -seed 7
+./hextler serve -seats 3 -humans 2
+```
+
+Play against Scout, test a trusted pack with Lean and a seeded match, or host one game for local clients. Stopping the server ends its game. See [local play and the HTTP protocol](docs/local-play.md).
 
 ## Licence
 
