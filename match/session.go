@@ -52,6 +52,32 @@ func WithPacks(combat, farm, iron bool) (*Session, error) {
 // WithRules also locks bundled house rules, named by their IDs.
 // specscore:implements feature/house-rules#req:official
 func WithRules(combat, farm, iron bool, rules ...string) (*Session, error) {
+	return openSession(combat, farm, iron, rules)
+}
+
+// answered adds a rule that was reduced to its answers to a selection. It is
+// asked after the bundled ones.
+type answered struct {
+	packs.Selection
+	shared []packs.HouseRule
+}
+
+func (a answered) HouseRules() []packs.HouseRule {
+	return append(a.Selection.HouseRules(), a.shared...)
+}
+
+// WithAnswers also plays with one shared rule, of which it receives the
+// answers and never the code.
+// specscore:implements feature/house-rules#req:shared
+func WithAnswers(combat, farm, iron bool, rules []string, shared packs.Answers) (*Session, error) {
+	rule, err := shared.Rule()
+	if err != nil {
+		return nil, err
+	}
+	return openSession(combat, farm, iron, rules, rule)
+}
+
+func openSession(combat, farm, iron bool, rules []string, shared ...packs.HouseRule) (*Session, error) {
 	ids := "standard,cities-and-knights"
 	if combat {
 		ids += ",conquestor"
@@ -74,7 +100,7 @@ func WithRules(combat, farm, iron bool, rules ...string) (*Session, error) {
 			return nil, fmt.Errorf("%q is not a house rule", id)
 		}
 	}
-	return bind(sel, bot, bridge)
+	return bind(answered{sel, shared}, bot, bridge)
 }
 
 func thread(limit uint64) *starlark.Thread {

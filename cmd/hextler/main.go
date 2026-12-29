@@ -17,7 +17,7 @@ var exit = os.Exit
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "hextler:", visible(err.Error()))
+		_, _ = fmt.Fprintln(os.Stderr, "hextler:", visible(err.Error()))
 		exit(1)
 	}
 }
@@ -34,9 +34,9 @@ func visible(text string) string {
 		case unicode.IsPrint(r):
 			b.WriteRune(r)
 		case r > 0xffff:
-			fmt.Fprintf(&b, "\\U%08x", r)
+			_, _ = fmt.Fprintf(&b, "\\U%08x", r)
 		default:
-			fmt.Fprintf(&b, "\\u%04x", r)
+			_, _ = fmt.Fprintf(&b, "\\u%04x", r)
 		}
 	}
 	return b.String()

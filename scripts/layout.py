@@ -80,6 +80,8 @@ match/terrain_test.go
 match/victory_test.go
 packs/README.md
 packs/actions.go
+packs/answers.go
+packs/answers_test.go
 packs/card_conformance.go
 packs/card_conformance_test.go
 packs/card_policy.go

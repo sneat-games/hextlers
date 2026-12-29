@@ -64,7 +64,7 @@ func TestCLIEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stderr.Close()
+	defer func() { _ = stderr.Close() }()
 	args, originalStderr, originalExit := os.Args, os.Stderr, exit
 	t.Cleanup(func() { os.Args, os.Stderr, exit = args, originalStderr, originalExit })
 	os.Args, os.Stderr = []string{"hextler"}, stderr

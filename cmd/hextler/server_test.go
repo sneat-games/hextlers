@@ -80,7 +80,7 @@ func TestRoomProtocol(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		raw, err := io.ReadAll(resp.Body)
 		if err != nil || resp.StatusCode != want || resp.Header.Get("Cache-Control") != "no-store" {
 			t.Fatal(path, resp.StatusCode, string(raw), err)

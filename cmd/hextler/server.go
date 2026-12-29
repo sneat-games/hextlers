@@ -202,7 +202,7 @@ func (r *room) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 		seat, token := r.join(req.Code, req.Nonce)
 		if seat == 0 {
-			http.Error(w, "cannot join", 403)
+			http.Error(w, "cannot join", http.StatusForbidden)
 			return
 		}
 		_ = out.Encode(struct {
@@ -214,7 +214,7 @@ func (r *room) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		seat := r.seats[q.Header.Get("Authorization")]
 		r.mu.Unlock()
 		if seat == 0 {
-			http.Error(w, "seat required", 401)
+			http.Error(w, "seat required", http.StatusUnauthorized)
 			return
 		}
 		after := -1
@@ -227,7 +227,7 @@ func (r *room) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 				return
 			}
 			if !r.trade(seat, req.Revision, req.Trade) {
-				http.Error(w, "unavailable trade", 409)
+				http.Error(w, "unavailable trade", http.StatusConflict)
 				return
 			}
 		} else if route == "POST /v1/action" {
@@ -236,7 +236,7 @@ func (r *room) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 				return
 			}
 			if req.Revision == nil || req.Choice == nil || !r.submit(seat, *req.Revision, *req.Choice) {
-				http.Error(w, "unavailable action", 409)
+				http.Error(w, "unavailable action", http.StatusConflict)
 				return
 			}
 		} else if value := q.URL.Query().Get("after"); value != "" {
@@ -249,7 +249,7 @@ func (r *room) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			case r.polls <- struct{}{}:
 				defer func() { <-r.polls }()
 			default:
-				http.Error(w, "too many polls", 429)
+				http.Error(w, "too many polls", http.StatusTooManyRequests)
 				return
 			}
 			after = n
@@ -266,7 +266,7 @@ func serve(ctx context.Context, address string, r *room, out io.Writer) error {
 		return err
 	}
 	srv := &http.Server{Handler: r, ReadTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
-	fmt.Fprintf(out, "%s\nhttp://%s/v1 · join code %s\n", warning, l.Addr(), r.code)
+	_, _ = fmt.Fprintf(out, "%s\nhttp://%s/v1 · join code %s\n", warning, l.Addr(), r.code)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() {
@@ -275,7 +275,7 @@ func serve(ctx context.Context, address string, r *room, out io.Writer) error {
 		for {
 			select {
 			case <-ctx.Done():
-				srv.Close()
+				_ = srv.Close()
 				return
 			case now := <-ticker.C:
 				r.tick(now)

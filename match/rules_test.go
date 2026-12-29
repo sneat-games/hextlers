@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/sneat-games/hextlers/packs"
+	"go.starlark.net/starlark"
 )
 
 func openStorm(t *testing.T, dirs ...string) packs.Selection {
@@ -191,5 +193,115 @@ func TestWithRules(t *testing.T) {
 	}
 	if _, err := WithRules(false, false, false, "storm-ports", "storm-ports"); err == nil {
 		t.Error("accepted the same rule twice")
+	}
+}
+
+// A shared rule plays exactly like the pack it was read from, for whole games
+// with the same dice and Scouts.
+// specscore:verifies feature/house-rules#ac:shared
+func TestWithAnswers(t *testing.T) {
+	metadata, err := os.ReadFile("../packs/storm-ports/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := os.ReadFile("../packs/storm-ports/storm.star")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := packs.ReadRule(metadata, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := WithAnswers(false, false, false, nil, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := 0
+	for seed := range byte(6) {
+		var games [2]*Table
+		for i := range games {
+			if games[i], err = OpenTable(openStorm(t), "standard", 3, 6, [32]byte{seed}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The second game continues with the answers instead of the policy.
+		games[1].session.runner = shared.runner
+		games[1].session.state = starlark.String(strings.ReplaceAll(string(games[1].session.state), `"storm-ports"`, `"shared/storm-ports"`))
+		for i := 0; games[0].View(0).Won == 0; i++ {
+			for _, game := range games {
+				if err := game.Scout(); err != nil {
+					t.Fatal(seed, i, err)
+				}
+			}
+			// A shared rule keeps its own ID, also when a bundled one has the same.
+			if strings.ReplaceAll(string(games[1].session.state), `"shared/storm-ports"`, `"storm-ports"`) != string(games[0].session.state) {
+				t.Fatal("different games after decision", i, "with seed", seed)
+			}
+		}
+		for _, turns := range games[1].pos.RuleStats["shared/storm-ports"]["ports"].Turns {
+			closed += turns
+		}
+	}
+	if closed < 5 {
+		t.Fatal("only", closed, "sevens")
+	}
+	// Both rules play side by side under their own IDs.
+	both, err := WithAnswers(false, false, false, []string{"storm-ports"}, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, both, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	if state := both.CommittedState(); !strings.Contains(state, `"rules":["storm-ports","shared/storm-ports"]`) {
+		t.Fatal(state)
+	}
+	if _, err := WithAnswers(false, false, false, nil, packs.Answers{}); err == nil {
+		t.Fatal("accepted no answers")
+	}
+	if _, err := WithAnswers(false, false, false, []string{"missing"}, read); err == nil {
+		t.Fatal("accepted an unknown bundled rule")
+	}
+}
+
+// Every character that a shared rule may use in a reason must also pass the
+// check that Standard makes during the game.
+// specscore:verifies feature/house-rules#ac:shared
+func TestStandardAcceptsEveryReason(t *testing.T) {
+	sel, err := packs.Compose("standard,cities-and-knights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, _ := sel.Program("standard")
+	code, err := loadMatchModule("standard", source, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := func(reason string) error {
+		said := make([]string, 12)
+		said[6] = reason
+		_, err := packs.Answers{ID: "x", Revision: 1, Records: map[string]packs.Label{"ports": {Event: "a", Stat: "b"}}, Said: map[string][]string{"ports": said}}.Rule()
+		return err
+	}
+	standard := func(reason string) bool {
+		ok, err := starlark.Call(thread(1000000), code["plain_line"], starlark.Tuple{starlark.String(reason)}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok == starlark.True
+	}
+	if standard("a \u2014 b") || answers("a \u2014 b") == nil || !standard("Häfen zu") || answers("Häfen zu") != nil {
+		t.Fatal("unexpected contract")
+	}
+	// TestReadRule covers characters that do not print.
+	batch := []rune{}
+	for r := rune(1); r <= unicode.MaxRune+1; r++ {
+		if unicode.IsPrint(r) && answers("a"+string(r)+"a") == nil {
+			batch = append(batch, r)
+		}
+		if len(batch) == 50 || r > unicode.MaxRune {
+			if text := strings.ReplaceAll("a"+string(batch)+"a", " ", "a"); !standard(text) {
+				t.Fatalf("Standard refuses one of %q", text)
+			}
+			batch = batch[:0]
+		}
 	}
 }
