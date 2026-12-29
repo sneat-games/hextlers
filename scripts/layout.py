@@ -47,6 +47,12 @@ match/legacy/standard.star
 match/market_test.go
 match/pinned.go
 match/pinned_test.go
+match/pre_dealt.go
+match/pre_dealt/bridge.star
+match/pre_dealt/choose.star
+match/pre_dealt/develop.star
+match/pre_dealt/manifest.json
+match/pre_dealt/standard.star
 match/pre_robber.go
 match/pre_robber/bridge.star
 match/pre_robber/choose.star
@@ -59,6 +65,8 @@ match/progress_test.go
 match/quote.go
 match/quote_test.go
 match/robber_opening_test.go
+match/rules.go
+match/rules_test.go
 match/scout/Choose.lean
 match/scout/choose.star
 match/scout/manifest.json
@@ -101,9 +109,14 @@ packs/local_test.go
 packs/lock.json
 packs/resolve.go
 packs/resolve_test.go
+packs/rules.go
+packs/rules_test.go
 packs/standard/Standard.lean
 packs/standard/manifest.json
 packs/standard/standard.star
+packs/storm-ports/Storm.lean
+packs/storm-ports/manifest.json
+packs/storm-ports/storm.star
 packs/testdata/override-example/Attack.lean
 packs/testdata/override-example/attack.star
 packs/testdata/override-example/manifest.json
@@ -121,6 +134,7 @@ spec/features/cities-and-knights/README.md
 spec/features/conquestor-attack/README.md
 spec/features/farm/README.md
 spec/features/free-play/README.md
+spec/features/house-rules/README.md
 spec/features/iron-world/README.md
 spec/features/local-match/README.md
 spec/features/override-example/README.md
@@ -128,6 +142,7 @@ spec/features/progress-cards/README.md
 spec/features/public-extensions/README.md
 spec/features/rule-composition/README.md
 spec/features/scout/README.md
+spec/features/storm-ports/README.md
 spec/features/trading/Cases.lean
 spec/features/trading/README.md
 spec/features/trading/Trading.lean

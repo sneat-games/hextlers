@@ -219,7 +219,7 @@ func TestArmies(t *testing.T) {
 	bad(t, s, "step", "0")
 }
 func TestInvalid(t *testing.T) {
-	if _, err := compose("missing"); err == nil {
+	if _, err := WithRules(false, false, false, "missing"); err == nil {
 		t.Fatal("missing")
 	}
 	sel, _ := packs.Compose("standard,cities-and-knights")

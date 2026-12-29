@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/sneat-games/hextlers/packs"
 	sj "go.starlark.net/lib/json"
@@ -45,6 +46,12 @@ func New(combat bool) (*Session, error) {
 
 // WithPacks locks the optional providers for the lifetime of a game.
 func WithPacks(combat, farm, iron bool) (*Session, error) {
+	return WithRules(combat, farm, iron)
+}
+
+// WithRules also locks bundled house rules, named by their IDs.
+// specscore:implements feature/house-rules#req:official
+func WithRules(combat, farm, iron bool, rules ...string) (*Session, error) {
 	ids := "standard,cities-and-knights"
 	if combat {
 		ids += ",conquestor"
@@ -55,13 +62,17 @@ func WithPacks(combat, farm, iron bool) (*Session, error) {
 	if iron {
 		ids += ",iron-world"
 	}
-	return compose(ids)
-}
-
-func compose(ids string) (*Session, error) {
+	for _, id := range rules {
+		ids += "," + id
+	}
 	sel, err := packs.Compose(ids)
 	if err != nil {
 		return nil, err
+	}
+	for _, id := range rules {
+		if !slices.ContainsFunc(sel.HouseRules(), func(r packs.HouseRule) bool { return r.ID == id }) {
+			return nil, fmt.Errorf("%q is not a house rule", id)
+		}
 	}
 	return bind(sel, bot, bridge)
 }
@@ -79,6 +90,7 @@ type catalogue interface {
 	Program(string) (string, string)
 	Module(string) string
 	CardPolicyManifest(string) string
+	HouseRules() []packs.HouseRule
 }
 
 // specscore:implements feature/free-play#req:defense
@@ -122,6 +134,11 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	extraProviders := starlark.NewList(extras)
 	extraProviders.Freeze()
 	globals["extras"] = extraProviders
+	rules, err := bindRules(sel.HouseRules())
+	if err != nil {
+		return nil, err
+	}
+	globals["rules"] = rules
 	var progressTurns, robberTurns bool
 	var progress *starlark.Function
 	var cardTargets *starlark.Function
@@ -355,7 +372,8 @@ def invoke(raw, op, data):
                 fail("robber requires compatible Standard rules")
         elif len(arg) == 7 and not progress_enabled:
             fail("progress requires compatible turn, development and Scout providers")
-    updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city)
+    updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city,
+                   *([rules] if rules else []))
     for ext in extras:
         if ext["id"] != "farm":
             continue
@@ -374,7 +392,7 @@ def invoke(raw, op, data):
 func (s *Session) Run(op, data string) (string, error) {
 	maxArgBytes := 128
 	if op == "start" && s.progress {
-		maxArgBytes = 256
+		maxArgBytes = maxStartBytes
 	}
 	if len(data) > maxArgBytes {
 		return "", fmt.Errorf("oversize argument")

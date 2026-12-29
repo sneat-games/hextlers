@@ -28,6 +28,9 @@ func EmbeddedStandardBundle() StandardBundle {
 func standardBundle(sel catalogue) StandardBundle {
 	std, _ := sel.Program("standard")
 	dev, ok := sel.Program("develop")
+	if std == preDealtStandard && dev == preDealtDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preDealtCards {
+		return PreDealtStandardBundle()
+	}
 	if std == preRobberStandard && dev == preRobberDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preRobberCards {
 		return PreRobberStandardBundle()
 	}
@@ -49,6 +52,9 @@ func (b StandardBundle) Program(action string) (string, string) {
 }
 
 func (StandardBundle) Module(string) string { return "" }
+
+// HouseRules is empty. Online rooms play the pinned rules only.
+func (StandardBundle) HouseRules() []packs.HouseRule { return nil }
 
 func (b StandardBundle) CardPolicyManifest(action string) string {
 	if action == "develop" {

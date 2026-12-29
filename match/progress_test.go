@@ -81,7 +81,7 @@ func TestStartLiveRequiresProgressForPlacedCities(t *testing.T) {
 	s := pinned.Open()
 	for _, tc := range []struct{ input, want string }{
 		{"{", "invalid local match opening"},
-		{strings.Repeat(" ", 257), "invalid local match opening"},
+		{strings.Repeat(" ", maxStartBytes+1), "invalid local match opening"},
 		{`["expansion","off",2,3]`, "invalid local match opening"},
 		{trialStart, "needs compatible progress rules"},
 	} {
@@ -366,12 +366,12 @@ func TestProgressBridge(t *testing.T) {
 			checkCatalog(t, &session, catalog)
 			bad(t, &session, "progress-catalog", "0")
 			start := progressStart(trialStart, progressOrders)
-			rejectOversizeStart(t, &session, start, 257)
+			rejectOversizeStart(t, &session, start, maxStartBytes+1)
 			trial := pin.Open()
 			if got, err := trial.Run("start", trialStart); err != nil || got != `{"trial":true}` {
 				t.Fatal("six-argument start changed", got, err)
 			}
-			state := run(t, &session, "start", start+strings.Repeat(" ", 256-len(start)))
+			state := run(t, &session, "start", start+strings.Repeat(" ", maxStartBytes-len(start)))
 			var committed map[string]json.RawMessage
 			if err := json.Unmarshal([]byte(session.CommittedState()), &committed); err != nil || string(committed["orders"]) != progressOrders {
 				t.Fatal("start changed the orders", err)

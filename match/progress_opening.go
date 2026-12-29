@@ -5,11 +5,14 @@ import (
 	"errors"
 )
 
+// maxStartBytes holds three decks and a dealt island with its nine ports.
+const maxStartBytes = 512
+
 // StartLive is the local player entry point. Run still accepts historical
 // openings for callers replaying the exact committed artifacts.
 func (s *Session) StartLive(data string) (string, error) {
 	var args []json.RawMessage
-	if len(data) > 256 || json.Unmarshal([]byte(data), &args) != nil {
+	if len(data) > maxStartBytes || json.Unmarshal([]byte(data), &args) != nil {
 		return "", errors.New("invalid local match opening")
 	}
 	if len(args) >= 4 {

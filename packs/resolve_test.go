@@ -224,7 +224,7 @@ func TestCatalogue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(paths, []string{"cities-and-knights/manifest.json", "conquestor/manifest.json", "farm/manifest.json", "iron-world/manifest.json", "standard/manifest.json"}) {
+	if !slices.Equal(paths, []string{"cities-and-knights/manifest.json", "conquestor/manifest.json", "farm/manifest.json", "iron-world/manifest.json", "standard/manifest.json", "storm-ports/manifest.json"}) {
 		t.Fatal("unexpected game pack", paths)
 	}
 	for _, id := range []string{"training", "override-example"} {
@@ -233,7 +233,7 @@ func TestCatalogue(t *testing.T) {
 		}
 	}
 	seen := map[string]bool{}
-	for _, ids := range []string{Default, extended, "training", Default + ",standard,farm,iron-world"} {
+	for _, ids := range []string{Default, extended, "training", Default + ",standard,farm,iron-world,storm-ports"} {
 		s := selectPacks(t, ids)
 		for _, b := range s.active {
 			seen[b.ID] = true

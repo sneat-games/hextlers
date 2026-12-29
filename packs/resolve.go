@@ -24,6 +24,8 @@ type manifest struct {
 	Proofs        []string  `json:"proofs"`
 	Successes     int       `json:"successes"`
 	ProgressCards cardList  `json:"progressCards,omitempty"`
+	// Records labels what the game records for a house rule at each moment.
+	Records map[string]Label `json:"records,omitempty"`
 }
 
 type contract struct {
@@ -55,7 +57,7 @@ func distinct(values []string, pattern *regexp.Regexp) bool {
 }
 
 func (m manifest) valid() bool {
-	if !actionName.MatchString(m.ID) || m.Revision < 1 || !distinct(m.Provides, capabilityID) || !distinct(m.Requires, capabilityID) {
+	if !actionName.MatchString(m.ID) || m.Revision < 1 || !distinct(m.Provides, capabilityID) || !distinct(m.Requires, capabilityID) || !m.validRecords() {
 		return false
 	}
 	a := m.Action

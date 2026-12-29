@@ -25,7 +25,8 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	seats := f.Int("seats", 2, "total seats (2–4)")
 	mode := f.String("mode", "standard", "standard or expansion")
 	goal := f.Int("goal", 0, "points to win (4–30, zero for preset)")
-	var address, dir string
+	var address string
+	var dirs []string
 	var seed uint64
 	var humans, limit int
 	if command == "serve" {
@@ -34,9 +35,14 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	} else {
 		f.Uint64Var(&seed, "seed", 1, "repeatable game seed")
 		f.IntVar(&limit, "limit", 2000, "maximum decisions")
+		usage := "extension folder, repeat for several"
 		if command == "simulate" {
-			f.StringVar(&dir, "extension", "", "trusted pack directory (executes Lean)")
+			usage += " (trusted only, executes Lean)"
 		}
+		f.Func("extension", usage, func(dir string) error {
+			dirs = append(dirs, dir)
+			return nil
+		})
 	}
 	if err := f.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -62,8 +68,12 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	}
 	selection, err := packs.Compose("standard,cities-and-knights")
 	var validation packs.Report
-	if dir != "" {
-		selection, validation, err = packs.CheckLocal(dir)
+	switch {
+	case len(dirs) == 0:
+	case command == "simulate":
+		selection, validation, err = packs.CheckLocal(dirs...)
+	default:
+		selection, err = packs.OpenLocal(dirs...)
 	}
 	if err != nil {
 		return err
@@ -82,8 +92,11 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		Validation       packs.Report
 		Winner           int
 		Score            []int
+		// Rules counts what each house rule did, with one number for each seat.
+		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
 	scanner := bufio.NewScanner(in)
+	told := 0
 	for result.Decisions < limit && table.View(0).Won == 0 {
 		if command == "play" {
 			seat := table.Awaiting(1)
@@ -102,10 +115,27 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
 		}
 		result.Decisions++
+		// One decision can carry the game through several bots' rolls.
+		if command == "play" {
+			events := table.RuleEvents()
+			for _, event := range events[told:] {
+				fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
+			}
+			told = len(events)
+		}
 	}
 	v := table.View(0)
-	result.Winner, result.Score = v.Won, v.Score
+	result.Winner, result.Score, result.Rules = v.Won, v.Score, v.Rules
 	return json.NewEncoder(out).Encode(result)
+}
+
+// title turns a pack ID such as storm-ports into Storm Ports.
+func title(id string) string {
+	words := strings.FieldsFunc(id, func(r rune) bool { return r == '-' })
+	for i, word := range words {
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(words, " ")
 }
 
 func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
@@ -113,9 +143,12 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 	fmt.Fprintf(out, "Turn %d · seat 1 · goal %d · scores %v · hand totals %v · dice %v\n", v.Turn, v.Goal, v.Score[1:], v.HandTotals[1:], v.Dice)
 	fmt.Fprintf(out, "Wood stone brick iron grain wool %v · goods %v · cards %v\n", v.Hand, v.Goods, v.ProgressCards)
 	fmt.Fprintf(out, "Acting seat %d · phase %q · merchant %d (seat %d) · played %q · revealed %v\n", v.P, v.Phase, v.Merchant, v.MerchantSeat, v.ProgressPlayed, v.Revealed)
+	for _, closed := range v.Market.Closed {
+		fmt.Fprintf(out, "Ports: %s · %s. The bank still trades four for one.\n", visible(closed[1]), title(closed[0]))
+	}
 	if v.Market.Open || v.Market.Offer != nil {
-		fmt.Fprint(out, "Market (trade JSON) ")
-		_ = json.NewEncoder(out).Encode(v.Market)
+		market, _ := json.Marshal(v.Market)
+		fmt.Fprintf(out, "Market (trade JSON) %s\n", visible(string(market)))
 	}
 	for i, move := range v.Menu {
 		fmt.Fprintf(out, "%d %s\n", i, move)

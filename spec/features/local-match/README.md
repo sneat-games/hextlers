@@ -55,6 +55,14 @@ A placed start may supply the sixth argument `[policy, ordinal, resource]` after
 
 Apply provider overlays to the base layout first. For Random, Corner or Center, exchange the entire terrain and number pair at index 9 with the selected tile. Keep the desert unnumbered or the iron mountain on seven. Replacement instead makes tile 9 an ordinary resource tile numbered five. Reject replacement with Iron World. Keep the selected number fixed. If two neighbours have equal numbers or both have a six or eight, exchange the numbers of the first pair of other tiles that restores both constraints. Search pairs in ascending index order, smaller index first. Keep resources in place during this repair. Finalize odds before city setup and the placement menu. Preserve the same ordered sites and roads and add no new match state fields.
 
+#### REQ: dealt
+
+A player likes an island they dealt before the game and wants to play that exact board. In place of a policy, the sixth argument may be `["dealt", tiles, ports]`. `tiles` lists all nineteen `[resource, number]` pairs in tile index order. `ports` lists nine payment kinds.
+
+Accept only the ordinary set of pieces. There are four wood, four grain, four wool, three stone, three brick and one desert `[-1,0]`. The numbers are one 2, one 12 and two each of 3 to 6 and 8 to 11. The ports are wood, stone, brick, grain and wool once each and four generic ports of −1. Adjacent tiles must not share a number or both have a six or eight. Reject every other list, wrong length, boolean and non-integer with the same error as any bad island choice. Never repair or reorder a dealt island.
+
+The nine ports replace the eight of the base island. In list order they lie on the edges 16–21, 3–7, 1–4, 6–10, 20–26, 37–42, 49–53, 48–51 and 38–43. Endpoints are written in ascending order. No two ports share a site. Iron World turns the dealt desert into its mountain numbered seven, wherever it lies, and adds no iron port. Everything after the island choice is unchanged. Add no new match state fields.
+
 #### REQ: placement
 
 Start player games and their replays with `[mode,combat,N,"place",goal,island]` on an empty board. For new Standard games append `"robber"` as the seventh argument. The expansion uses its own deck argument. The shorter forms may omit the island or both the island and goal. Take 4 × N free placement steps in pairs. In seat order 1 through N each player places a settlement and then one adjacent unused road. In reverse order N through 1 each player places a second settlement in Standard or a city in the expansion, then another adjacent unused road. Each opening road spends one of fifteen pieces. Rank offered sites by number of adjacent resource tiles, then access to iron, then access to brick, then ascending site ID. Any legal site is selectable. No resource is required, including for the starting city in Iron World.
@@ -91,7 +99,7 @@ Iron World adds one iron to the city upgrade and recruitment prices. Promotion n
 
 #### REQ: ports
 
-The active player needs one stone. Before placing a settlement, they can see which coastal sites would let them pay less wood. In player games expose eight non-overlapping coastal ports in clockwise order. Each entry in `market.ports` is a pair of ascending site IDs followed by the payment kind, or −1 for generic.
+The active player needs one stone. Before placing a settlement, they can see which coastal sites would let them pay less wood. In player games expose eight non-overlapping coastal ports in clockwise order. A [dealt island](#req-dealt) replaces this table with its own nine. Each entry in `market.ports` is a pair of ascending site IDs followed by the payment kind, or −1 for generic.
 
 | Edge | Specialty |
 |---|---|
@@ -105,6 +113,24 @@ The active player needs one stone. Before placing a settlement, they can see whi
 | 0–4 | Iron with Iron World, otherwise generic |
 
 Owning a settlement, city or metropolis on either endpoint controls the port. Roads and bare knights grant nothing. Recompute the active seat’s `market.rates` after placement, upgrades, rotation and conquest. Charge the lowest single rate for the **paid** card. A matching specialist charges two. Generic charges three for any enabled kind including commodities. Otherwise charge four. Disabled kinds have rate zero and cannot be traded.
+
+#### REQ: house-rules
+
+A player adds a rule such as *when a seven is rolled, ports close for the rest of that turn*. Standard asks such a rule a question at a named moment and uses the answer. The rule needs no change in Standard.
+
+The host passes the selected house rules to `play` as a list of dictionaries, each with a unique `id` and one function for every moment it answers. Accept them only in games with placement. Store their IDs in `rules` at the start and reject any other list later in the match. A game without house rules has none of the state keys described here and in [rule events](#req-rule-events).
+
+| Moment | Facts given | Answer |
+|---|---|---|
+| `ports` | `roll`, the current total of the two dice, or zero before the roll | `None` when ports are open. Otherwise the reason as one line of 1 to 60 characters, without control characters or invisible marks. |
+
+Give each rule a fresh dictionary with these facts only. It receives neither the match nor any hand. Reject any other answer. Ask again whenever `market.rates` is recomputed and store `[id, reason]` for every rule that closes ports in `market.closed`, in the order of the list. While any rule closes them, calculate rates as if nobody controlled a port. The four-for-one bank trade stays available. A rate from another source, such as a merchant, still applies. The order of the rules never changes a rate.
+
+#### REQ: rule-events
+
+After a game players want to know what an added rule did. A rule answers questions and records nothing. Standard asks it many times in one turn, so an event from the rule itself would be counted many times.
+
+Record an event the first time a rule closes ports in a turn after the roll, also when that roll wins the game at once. `ruleEvents` holds the events of the latest command only. Each has the `rule` ID, the `moment` `ports`, the `turn` and the `seat` whose turn it is, also while another seat discards or answers a card. `ruleStats` counts for each rule, moment and seat the `turns` with closed ports and in how many of them that seat `held` a port when they closed. Both contain only facts that every player can see. Do not estimate trades that a player might have made. The same commands always give the same events and counts, so a replay needs no other record.
 
 #### REQ: market
 
@@ -250,6 +276,10 @@ For a decision that needs committed randomness, the city provider sets the priva
 
 **Given** both presets with Farm on and off, **when** selecting all 19 random ordinals, all six corner ordinals and Center with and without Iron World, plus all five replacements without Iron World, **then** Lean and Starlark agree on every field, number, odds count and opening site order. Verify the pinned tile, terrain and number counts, city setup order, absence of adjacent equal tokens or pairs from {6, 8}, and compatibility of both omitted-choice starts. Reject malformed choices, replacement with Iron World and a mutation that moves the pinned seven.
 
+### AC: dealt
+
+**Given** three dealt islands in both presets with Farm and Iron World on and off, **when** starting a match, **then** Lean and Starlark agree on every field, number, odds count, opening site order and port. Each port lies on exactly one tile. The Standard robber starts on the dealt desert, or off the board with Iron World. Decks are prepared once the island is final. Later changes to the caller's lists never reach the match. **When** exchanging the numbers of any two tiles, **then** both accept or refuse the same exchanges. Reject missing, surplus, mistyped and unknown pieces, a numbered desert and an unnumbered field.
+
 ### AC: placement
 
 **Given** each player count in each preset, **when** choosing the first legal option throughout placement or the last legal option throughout placement, **then** Lean and Starlark agree on the active seat, building or road and ordered options. The starting bank stays unchanged through the second home. Placing the second road adds exactly one resource per productive tile touching that home. Compare grants at all 54 sites with and without Iron World. On the centre layout at site 18 grant two brick and, only in Iron World, one iron. Each seat starts regular play with its chosen two homes, their chosen roads and thirteen spare road pieces. Refuse a sixteenth road even when funded. Never refund a lost piece. Scores are two in Standard and three in the expansion. Reject rolls, stale choices and nonincident roads during setup.
@@ -275,6 +305,22 @@ For a decision that needs committed randomness, the city provider sets the priva
 ### AC: ports
 
 **Given** every terrain and city combination, **when** testing both endpoints of each port with either owner and levels zero through three, **then** Lean and Starlark agree on enabled cards and rates. Check every port is on one tile only and has unique endpoints. Verify that a matching port wins over a generic one and that a conquered port benefits neither its old owner nor a bare capturing knight.
+
+### AC: house-rules
+
+**Given** a rule that closes ports on a seven, **when** the owner of a wood port rolls a seven, **then** the quoted wood rate is four, a two-for-one trade is refused, a four-for-one trade is accepted and the reason is stored. **When** the turn ends, **then** no reason remains and the next roll other than seven quotes two again.
+
+**Given** two rules of which one or both close ports, **when** listed in either order, **then** the rates are equal and every closing rule is named. For every port, owner, building level and set of enabled cards, Lean and Starlark agree that closed ports leave a rate of four.
+
+**Given** a rule that edits its facts, a duplicate ID, a malformed answer, a list that changes during a match or a game without placement, **when** the match runs, **then** the edit has no effect and each of the others is rejected. A match without house rules keeps byte-identical states.
+
+### AC: rule-events
+
+**Given** a rule that closes ports on a seven, **when** a seat with a port rolls a seven, trades, answers and ends the turn, **then** exactly one event names that rule, turn and seat, and one turn is counted with a held port. **When** a seven makes another seat discard first, **then** the event still names the seat that rolled. **When** a seat without a port rolls it, **then** only the turn is counted.
+
+**Given** a roll of seven that ends the game before anyone moves, **when** the command returns, **then** its event and count are there although no dice remain.
+
+**Given** two closing rules, a rule that closes ports in every turn and a turn without a closing rule, **when** playing on, **then** each closing rule is counted once in each of its turns and the last turn adds nothing.
 
 ### AC: market
 

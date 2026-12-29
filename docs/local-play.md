@@ -11,17 +11,28 @@ You are seat one. The other seats use Scout. Enter the number beside a move, sta
 
 Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knights, 13 points). Each accepts 2–4 total seats and a custom goal of 4–30. For terminal play and simulation the seed defaults to 1. The default limit is 2,000 decisions. Supply `-limit` from 1 through 100,000 to change it. The final JSON line gives the seed, selected pack fingerprints, decisions, limit, scores and winner. A winner of zero means the limit was reached. Seat arrays reserve index zero.
 
+## Play with your own rule
+
+```sh
+./hextler play -extension packs/storm-ports -goal 6
+```
+
+This game uses [Storm Ports](../spec/features/storm-ports/README.md): when a seven is rolled, ports close for the rest of that turn. The terminal says when that happens and why. The last line counts the turns with closed ports for each seat. Repeat `-extension` to add more folders, for example `-extension packs/farm`.
+
+A [house rule](../spec/features/house-rules/README.md) is a folder with three files. The [manifest](../packs/storm-ports/manifest.json) names it, the [Starlark policy](../packs/storm-ports/storm.star) answers the game's questions and the [Lean model](../packs/storm-ports/Storm.lean) describes the same rule for a proof. The first question is whether ports are open. `play` runs only the Starlark policy, which has no access to files or the network. It limits steps but not memory.
+
 ## Check a trusted extension
 
 ```sh
 ./hextler simulate -seed 7 -goal 4
 ./hextler simulate -extension packs/farm -seed 7
+./hextler simulate -extension packs/storm-ports -extension packs/farm -seed 7
 ./hextler simulate -extension packs/testdata/override-example -seed 7
 ```
 
 **Only use a trusted folder.** The extension check executes Lean 4.36.0 with your permissions. Direct requirements can select the bundled Conquestor, Farm and Iron World providers in addition to Standard and development. Other external dependencies are unsupported. Point it at the directory containing `manifest.json`, the policy and the Lean model, such as a local extension checkout's `pack/`. The checker composes the pack with its bundled prerequisites, compares its policy to the model and runs Scout players with that selection. Look for `Validation.cases` and the selected pack's fingerprint. Without an extension, the simulation uses bundled rules and the validation counts stay zero. A missing hook, failed proof comparison or invalid game exits nonzero.
 
-Use an existing gameplay provider ID or a compatible override of its action. The supported hooks are Standard, development, attack, Farm and Iron World. To exercise Guilds & Knights, add `-mode expansion`. A simulation checks one game, so it may never encounter a particular move. Keep focused rule tests as well. The command leaves the repository and server catalogue unchanged.
+Use a [house rule](#play-with-your-own-rule), an existing gameplay provider ID or a compatible override of its action. The supported hooks are Standard, development, attack, Farm and Iron World. To exercise Guilds & Knights, add `-mode expansion`. A simulation checks one game, so it may never encounter a particular move. Keep focused rule tests as well. The command leaves the repository and server catalogue unchanged.
 
 ## Host one game
 

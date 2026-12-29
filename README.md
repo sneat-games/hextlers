@@ -29,18 +29,19 @@ The first attack is refused, because a knight must outrank its target. The secon
 With [Lean 4.36.0](https://github.com/leanprover/lean4/releases/tag/v4.36.0) installed, compare the packs with their formal models:
 
 ```sh
-./hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world validate all
+./hextler --packs=standard,cities-and-knights,conquestor,farm,iron-world,storm-ports validate all
 ```
 
 ## Play locally
 
 ```sh
 ./hextler play -goal 4
+./hextler play -extension packs/storm-ports
 ./hextler simulate -extension packs/farm -seed 7
 ./hextler serve -seats 3 -humans 2
 ```
 
-Play against Scout, test a trusted pack with Lean and a seeded match, or host one game for local clients. Stopping the server ends its game. See [local play and the HTTP protocol](docs/local-play.md).
+Play against Scout, add [your own rule](docs/local-play.md#play-with-your-own-rule) from a folder, test a trusted pack with Lean and a seeded match, or host one game for local clients. Stopping the server ends its game. See [local play and the HTTP protocol](docs/local-play.md).
 
 ## Licence
 

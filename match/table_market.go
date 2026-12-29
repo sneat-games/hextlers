@@ -28,6 +28,9 @@ type MarketView struct {
 	Sent               int
 	Open               bool
 	Offer              *Offer
+	// Closed names every house rule that closes the ports now, as its ID and
+	// its reason. Everyone may see it.
+	Closed [][]string `json:",omitempty"`
 }
 
 type marketState struct {
@@ -43,7 +46,7 @@ type Exchange struct {
 
 func (p *position) marketFor(seat int) MarketView {
 	m := p.Market
-	v := MarketView{Ports: m.Ports, Kinds: m.Kinds}
+	v := MarketView{Ports: m.Ports, Kinds: m.Kinds, Closed: m.Closed}
 	if p.Die == 0 || p.Before || p.Discard > 0 || p.Phase != "" || p.Won != 0 {
 		return v
 	}
