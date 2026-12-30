@@ -30,6 +30,7 @@ go.sum
 lean-toolchain
 licenses/starlark-go.txt
 licenses/x-sys.txt
+match/bot_authority_test.go
 match/card_authority.go
 match/card_context_test.go
 match/card_policy.go
@@ -70,6 +71,8 @@ match/quote_test.go
 match/robber_opening_test.go
 match/rules.go
 match/rules_test.go
+match/runtime.go
+match/runtime_test.go
 match/scout/Choose.lean
 match/scout/choose.star
 match/scout/manifest.json
@@ -80,6 +83,7 @@ match/session_test.go
 match/table.go
 match/table_market.go
 match/table_market_test.go
+match/table_position.go
 match/table_test.go
 match/terrain_test.go
 match/victory_test.go

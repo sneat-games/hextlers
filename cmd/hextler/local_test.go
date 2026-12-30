@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -61,7 +63,7 @@ func TestSimulatePeerTrades(t *testing.T) {
 	if result.Winner == 0 || result.Decisions == 0 || result.PeerOffers == 0 {
 		t.Fatal("simulation did not finish with peer trades", result)
 	}
-	// An extension keeps the regular table runner and still reports offers.
+	// An extension runs through the same simulator and still reports offers.
 	args = strings.Fields("simulate -peer-trades -extension ../../packs/storm-ports -seats 4 -seed 1 -goal 6")
 	first.Reset()
 	if err := local(t.Context(), args, strings.NewReader(""), &first); err != nil {
@@ -70,6 +72,56 @@ func TestSimulatePeerTrades(t *testing.T) {
 	result = struct{ Winner, Decisions, PeerOffers int }{}
 	if err := json.Unmarshal(first.Bytes(), &result); err != nil || result.Winner == 0 || result.PeerOffers == 0 {
 		t.Fatal("extension simulation did not finish with peer trades", result, err)
+	}
+}
+
+func TestSimulateCustomBotWithExtensions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "local.star")
+	const source = `
+def choose(menu, level, risk, aggression, pending=False, board=None):
+    if board and board["opening"]:
+        return len(menu) - 1
+    return 0
+def trade(view, level, risk, aggression):
+    return ["pass", view["market"]["rev"], view["seat"]] if view["seat"] != view["active"] else None
+`
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, peer := range []bool{false, true} {
+		args := []string{"simulate", "-bot", path, "-extension", "../../packs/farm", "-extension", "../../packs/storm-ports", "-limit", "3"}
+		if peer {
+			args = append(args, "-peer-trades")
+		}
+		var out bytes.Buffer
+		if err := run(args, &out); err != nil {
+			t.Fatal(err)
+		}
+		var result struct {
+			Decisions, Winner int
+			PeerOffers        *int
+			Validation        struct{ Cases int }
+			Rules             []match.RuleStat
+		}
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil || result.Decisions != 3 || result.Winner != 0 ||
+			(result.PeerOffers != nil) != peer || len(result.Rules) != 1 || result.Rules[0].Rule != "storm-ports" || result.Validation.Cases != 76 {
+			t.Fatalf("unexpected result %+v (%v)", result, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"simulate", "-bot", path + ".missing"},
+		{"simulate", "-bot", "../../README.md"},
+	} {
+		if err := run(args, io.Discard); err == nil {
+			t.Fatal("accepted unusable bot", args)
+		}
+	}
+	invalidChoice := strings.Replace(source, "return len(menu) - 1", "return len(menu)", 1)
+	if err := os.WriteFile(path, []byte(invalidChoice), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"simulate", "-bot", path, "-limit", "1"}, io.Discard); err == nil || !strings.Contains(err.Error(), "decision 1") {
+		t.Fatal("simulation did not report the rejected decision", err)
 	}
 }
 

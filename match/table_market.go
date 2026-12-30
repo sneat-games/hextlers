@@ -44,10 +44,14 @@ type Exchange struct {
 	Give, Take         []int
 }
 
+func (p *position) marketOpen() bool {
+	return p.Opening == 0 && p.Die != 0 && !p.Before && p.Discard <= 0 && p.Phase == "" && p.Won == 0
+}
+
 func (p *position) marketFor(seat int) MarketView {
 	m := p.Market
 	v := MarketView{Ports: m.Ports, Kinds: m.Kinds, Closed: m.Closed}
-	if p.Die == 0 || p.Before || p.Discard > 0 || p.Phase != "" || p.Won != 0 {
+	if !p.marketOpen() {
 		return v
 	}
 	if seat == p.P {
@@ -116,22 +120,60 @@ func (t *Table) Trade(seat int, c Trade) error {
 	return nil
 }
 
+// The rule command carries a respondent's seat as data. Bind that field
+// to the seat that produced it before handing the command to the rules.
+func allowsBotTrade(data string, seat int, active, peerTrades bool) bool {
+	var command []json.RawMessage
+	if len(data) > maxRuleArgBytes || json.Unmarshal([]byte(data), &command) != nil || len(command) < 2 {
+		return false
+	}
+	var action string
+	if json.Unmarshal(command[0], &action) != nil {
+		return false
+	}
+	switch action {
+	case "bank":
+		return active
+	case "offer", "accept", "cancel":
+		return active && peerTrades
+	case "reply", "pass":
+		var responder int
+		return !active && peerTrades && len(command) >= 3 &&
+			json.Unmarshal(command[2], &responder) == nil && responder == seat
+	default:
+		return false
+	}
+}
+
 // Capture only settled terms, after the engine has accepted the command.
 // Never reuse the previous log's backing array while HTTP views can read it.
-func (t *Table) record(p position, data string) {
+func (t *Table) record(p position, data string) error {
 	var a []json.RawMessage
-	_ = json.Unmarshal([]byte(data), &a)
+	if json.Unmarshal([]byte(data), &a) != nil || len(a) < 2 {
+		return errTrade
+	}
+	var action string
+	if json.Unmarshal(a[0], &action) != nil {
+		return errTrade
+	}
 	e := Exchange{Turn: p.Turn, Player: p.P}
-	switch string(a[0]) {
-	case `"bank"`:
-		_ = json.Unmarshal(a[2], &e.Give)
-		_ = json.Unmarshal(a[3], &e.Take)
-	case `"accept"`:
-		_ = json.Unmarshal(a[2], &e.Peer)
+	switch action {
+	case "bank":
+		if len(a) != 4 || json.Unmarshal(a[2], &e.Give) != nil || json.Unmarshal(a[3], &e.Take) != nil {
+			return errTrade
+		}
+	case "accept":
+		if len(a) != 3 || json.Unmarshal(a[2], &e.Peer) != nil || p.Market.Offer == nil {
+			return errTrade
+		}
 		terms := p.Market.Offer.Replies[e.Peer]
+		if len(terms) != 2 {
+			return errTrade
+		}
 		e.Give, e.Take = terms[0], terms[1]
 	default:
-		return
+		return nil
 	}
 	t.log = append(slices.Clone(t.log[max(0, len(t.log)-15):]), e)
+	return nil
 }

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/sneat-games/hextlers/packs"
-	sj "go.starlark.net/lib/json"
 	"go.starlark.net/starlark"
 )
 
@@ -34,11 +33,22 @@ func scoutTableAction(t *testing.T, g *Table, action int) (int, string) {
 
 func nativeSnapshot(t *testing.T, g *Table) string {
 	t.Helper()
-	state, err := starlark.Call(thread(transitionSteps), sj.Module.Members["encode"], starlark.Tuple{g.native}, nil)
+	if g.session.native == nil {
+		t.Fatal("expected native state")
+	}
+	state, err := encodeValue(thread(transitionSteps), g.session.native)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(state.(starlark.String))
+	return state
+}
+
+func openOracleTable(sel packs.Selection, strategy, mode string, seats, goal int, seed [32]byte) (*Table, error) {
+	session, err := bindAdapter(sel, strategy, bridge, false)
+	if err != nil {
+		return nil, err
+	}
+	return startTable(sel, mode, seats, goal, seed, *session)
 }
 
 func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
@@ -46,7 +56,10 @@ func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
 	child := starlark.NewList([]starlark.Value{starlark.MakeInt(1)})
 	_ = value.SetKey(starlark.String("z"), child)
 	_ = value.SetKey(starlark.String("a"), starlark.Tuple{child})
-	copy := cloneScoutState(value).(*starlark.Dict)
+	copy, err := copySnapshot(value)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := copy.String(); got != `{"a": [[1]], "z": [1]}` {
 		t.Fatal("state was not canonicalized", got)
 	}
@@ -57,7 +70,7 @@ func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := openTable(selection, "standard", 4, 10, [32]byte{1}, true)
+	g, err := OpenTable(selection, "standard", 4, 10, [32]byte{1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +80,7 @@ func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
 	}
 	failure := errors.New("test rule failure after mutation")
 	g.session.runner = starlark.NewBuiltin("mutate", func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
-		state := args[0].(*starlark.Dict)
+		state := args[0].(nativeInput).Value.(*starlark.Dict)
 		if err := state.SetKey(starlark.String("won"), starlark.MakeInt(4)); err != nil {
 			return nil, err
 		}
@@ -76,7 +89,7 @@ func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
 	if err := g.apply("step", "0"); !errors.Is(err, failure) {
 		t.Fatal("expected the writable transaction to fail after mutation", err)
 	}
-	if result, err := runScoutGame(g, 1); err == nil || result.Decisions != 0 {
+	if result, err := g.Simulate(1, true); err == nil || result.Decisions != 0 {
 		t.Fatal("read-only decision could mutate committed state", result, err)
 	}
 	if nativeSnapshot(t, g) != before || g.random != random {
@@ -98,7 +111,13 @@ func TestSeededScoutTablesReproduceGames(t *testing.T) {
 			}
 			open := func(seed [32]byte, native bool) *Table {
 				t.Helper()
-				table, err := openTable(selection, profile.mode, 4, profile.goal, seed, native)
+				start := OpenTable
+				if !native {
+					start = func(selection packs.Selection, mode string, seats, goal int, seed [32]byte) (*Table, error) {
+						return openOracleTable(selection, bot, mode, seats, goal, seed)
+					}
+				}
+				table, err := start(selection, profile.mode, 4, profile.goal, seed)
 				if err != nil {
 					t.Fatal(err)
 				}

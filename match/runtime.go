@@ -1,0 +1,359 @@
+package match
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	sj "go.starlark.net/lib/json"
+	"go.starlark.net/starlark"
+	"go.starlark.net/starlarkstruct"
+	"go.starlark.net/syntax"
+)
+
+const (
+	nativeResult    = "hextlers.native-result"
+	maxRuleArgBytes = 128
+)
+
+// The adapter's input token is unwrapped at json.decode, and cannot be
+// constructed by rule or bot code. Other JSON operations keep their semantics.
+type nativeInput struct{ starlark.Value }
+
+var nativeJSON = &starlarkstruct.Module{Name: "json", Members: starlark.StringDict{
+	"decode": starlark.NewBuiltin("json.decode", func(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		if len(args) == 1 && len(kwargs) == 0 {
+			if state, ok := args[0].(nativeInput); ok {
+				return state.Value, nil
+			}
+		}
+		return starlark.Call(t, sj.Module.Members["decode"], args, kwargs)
+	}),
+	"encode": starlark.NewBuiltin("json.encode", func(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		if t.Local(nativeResult) != nil {
+			var value starlark.Value
+			if err := starlark.UnpackPositionalArgs(b.Name(), args, kwargs, 1, &value); err != nil {
+				return nil, err
+			}
+			return value, nil
+		}
+		return starlark.Call(t, sj.Module.Members["encode"], args, kwargs)
+	}),
+	"encode_indent": sj.Module.Members["encode_indent"],
+	"indent":        sj.Module.Members["indent"],
+}}
+
+// Retained adapters with the decode-in, encode-on-return convention can
+// exchange values with the runner. Adapters using the wire string itself or
+// consuming the encoded result internally keep the original JSON interface.
+func acceptsNativeState(file *syntax.File) bool {
+	var invoke *syntax.DefStmt
+	for _, stmt := range file.Stmts {
+		if def, ok := stmt.(*syntax.DefStmt); ok && def.Name.Name == "invoke" {
+			invoke = def
+		}
+	}
+	if invoke == nil || len(invoke.Params) != 3 {
+		return false
+	}
+	raw, ok := invoke.Params[0].(*syntax.Ident)
+	first, firstOK := invoke.Body[0].(*syntax.AssignStmt)
+	last, lastOK := invoke.Body[len(invoke.Body)-1].(*syntax.ReturnStmt)
+	if !ok || !firstOK || !lastOK || jsonMember(last.Result, "encode") == nil {
+		return false
+	}
+	decode, ok := first.RHS.(*syntax.CallExpr)
+	if !ok || jsonMember(decode, "decode") == nil || len(decode.Args) != 1 {
+		return false
+	}
+	rawUse, ok := decode.Args[0].(*syntax.Ident)
+	if !ok || rawUse.Binding != raw.Binding {
+		return false
+	}
+
+	allowed := make(map[*syntax.Ident]bool)
+	eligible := true
+	syntax.Walk(invoke, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.DefStmt:
+			if n != invoke {
+				eligible = false
+			}
+		case *syntax.ReturnStmt:
+			if member := jsonMember(n.Result, "encode"); member != nil {
+				allowed[member] = true
+			} else {
+				eligible = false
+			}
+		case *syntax.CallExpr:
+			if member := jsonMember(n, "decode"); member != nil {
+				allowed[member] = true
+			}
+		case *syntax.Ident:
+			if n.Binding == raw.Binding && n != raw && n != rawUse {
+				eligible = false
+			}
+		}
+		return eligible
+	})
+	syntax.Walk(file, func(n syntax.Node) bool {
+		if id, ok := n.(*syntax.Ident); ok && id.Name == "json" && !allowed[id] {
+			eligible = false
+		}
+		return eligible
+	})
+	return eligible
+}
+
+func jsonMember(expr syntax.Expr, name string) *syntax.Ident {
+	call, ok := expr.(*syntax.CallExpr)
+	if !ok {
+		return nil
+	}
+	dot, ok := call.Fn.(*syntax.DotExpr)
+	if !ok || dot.Name.Name != name {
+		return nil
+	}
+	receiver, ok := dot.X.(*syntax.Ident)
+	if !ok || receiver.Name != "json" {
+		return nil
+	}
+	return receiver
+}
+
+// Mutable copies preserve the insertion order of a canonical or restored
+// snapshot. The snapshot owns only frozen, acyclic JSON values.
+func mutableCopy(value starlark.Value) starlark.Value {
+	switch v := value.(type) {
+	case *starlark.Dict:
+		next := starlark.NewDict(v.Len())
+		for key, item := range v.Entries() {
+			_ = next.SetKey(key, mutableCopy(item))
+		}
+		return next
+	case *starlark.List:
+		items := make([]starlark.Value, v.Len())
+		for i := range items {
+			items[i] = mutableCopy(v.Index(i))
+		}
+		return starlark.NewList(items)
+	default:
+		return value
+	}
+}
+
+// A canonical copy sorts keys, detaches aliases and converts iterable values
+// to lists, as an encode/decode round trip would.
+func copySnapshot(value starlark.Value) (starlark.Value, error) {
+	// Bound host-side work on malformed structures such as deeply nested
+	// values or a small graph with exponentially many aliases.
+	budget := MaxStateBytes * 16
+	var ancestors [256]starlark.Value
+	return copyValue(value, ancestors[:0], 0, &budget)
+}
+
+func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *int) (starlark.Value, error) {
+	*budget -= valueCost(value)
+	if *budget < 0 || depth >= cap(path) {
+		return nil, fmt.Errorf("JSON structure is too large")
+	}
+	switch v := value.(type) {
+	case *starlark.Dict:
+		if slices.Contains(path, value) {
+			return nil, fmt.Errorf("cycle in JSON structure")
+		}
+		path = append(path, value)
+		ordered := true
+		var previous starlark.String
+		for key := range v.Entries() {
+			key, ok := key.(starlark.String)
+			if !ok {
+				return nil, fmt.Errorf("JSON object key must be a string")
+			}
+			*budget -= len(key)
+			if *budget < 0 {
+				return nil, fmt.Errorf("JSON structure is too large")
+			}
+			ordered = ordered && previous <= key
+			previous = key
+		}
+		entries := v.Entries()
+		if !ordered {
+			items := v.Items()
+			slices.SortFunc(items, func(a, b starlark.Tuple) int {
+				return strings.Compare(string(a[0].(starlark.String)), string(b[0].(starlark.String)))
+			})
+			entries = func(yield func(starlark.Value, starlark.Value) bool) {
+				for _, item := range items {
+					if !yield(item[0], item[1]) {
+						return
+					}
+				}
+			}
+		}
+		next := starlark.NewDict(v.Len())
+		for key, item := range entries {
+			child, err := copyValue(item, path, depth+1, budget)
+			if err != nil {
+				return nil, err
+			}
+			_ = next.SetKey(jsonString(key.(starlark.String)), child)
+		}
+		return next, nil
+	case *starlark.List:
+		if slices.Contains(path, value) {
+			return nil, fmt.Errorf("cycle in JSON structure")
+		}
+		return copySequence(v, append(path, value), depth, budget)
+	case starlark.Tuple:
+		return copySequence(v, path, depth, budget)
+	case starlark.Sequence:
+		iter := v.Iterate()
+		defer iter.Done()
+		var items []starlark.Value
+		var item starlark.Value
+		for iter.Next(&item) {
+			child, err := copyValue(item, path, depth+1, budget)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, child)
+		}
+		return starlark.NewList(items), nil
+	case starlark.NoneType, starlark.Int, starlark.Bool:
+		return v, nil
+	case starlark.String:
+		return jsonString(v), nil
+	case starlark.Float:
+		if math.Abs(float64(v)) <= math.MaxFloat64 {
+			return v, nil
+		}
+	}
+	return nil, fmt.Errorf("cannot encode %s as JSON", value.Type())
+}
+
+func copySequence(value starlark.Indexable, path []starlark.Value, depth int, budget *int) (*starlark.List, error) {
+	if value.Len() > *budget {
+		return nil, fmt.Errorf("JSON structure is too large")
+	}
+	items := make([]starlark.Value, value.Len())
+	for i := range items {
+		item, err := copyValue(value.Index(i), path, depth+1, budget)
+		if err != nil {
+			return nil, err
+		}
+		items[i] = item
+	}
+	return starlark.NewList(items), nil
+}
+
+func valueCost(value starlark.Value) int {
+	switch value := value.(type) {
+	case starlark.String:
+		return 1 + len(value)
+	case starlark.Int:
+		// Avoid converting or formatting large integers only to count them.
+		if _, ok := value.Int64(); !ok {
+			return 1 + value.BigInt().BitLen()
+		}
+	}
+	return 1
+}
+
+func jsonString(value starlark.String) starlark.String {
+	if !utf8.ValidString(string(value)) {
+		return starlark.String(string([]rune(string(value))))
+	}
+	return value
+}
+
+func encodeValue(t *starlark.Thread, value starlark.Value) (string, error) {
+	out, err := starlark.Call(t, sj.Module.Members["encode"], starlark.Tuple{value}, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(out.(starlark.String)), nil
+}
+
+func decodeValue(value starlark.String) (starlark.Value, error) {
+	return starlark.Call(thread(transitionSteps), sj.Module.Members["decode"], starlark.Tuple{value}, nil)
+}
+
+// specscore:implements feature/bots#req:shared-runtime
+func (s *Session) Run(op, data string) (string, error) {
+	return s.run(op, data, true)
+}
+
+func (s *Session) run(op, data string, wire bool) (string, error) {
+	maxArgBytes := maxRuleArgBytes
+	if op == "start" && s.progress {
+		maxArgBytes = maxStartBytes
+	}
+	if len(data) > maxArgBytes {
+		return "", fmt.Errorf("oversize argument")
+	}
+	limit := uint64(transitionSteps)
+	readonly := op == "bot" || op == "decide" || op == "bankbot" || op == "progress-catalog" || op == "progress-number-tiles"
+	if readonly {
+		limit = decisionSteps
+	}
+	commit := !readonly && op != "quote"
+	worker := thread(limit)
+	var input starlark.Value = s.state
+	if s.nativeAdapter {
+		worker.SetLocal(nativeResult, true)
+		if s.native != nil && s.state == s.nativeText {
+			// A JSON call decodes fresh scratch state even for a
+			// decision. Only successful transitions publish the copy.
+			input = nativeInput{mutableCopy(s.native)}
+		}
+	}
+	out, err := starlark.Call(worker, s.runner, starlark.Tuple{input, starlark.String(op), starlark.String(data)}, nil)
+	if err != nil {
+		return "", err
+	}
+
+	var next starlark.Value
+	var result string
+	if s.nativeAdapter {
+		normalized, err := copySnapshot(out)
+		if err != nil {
+			return "", err
+		}
+		if commit {
+			next = normalized
+			next.Freeze()
+		}
+		if wire || op == "start" || !commit {
+			result, err = encodeValue(worker, out)
+			if err != nil {
+				return "", err
+			}
+		}
+	} else {
+		value, ok := out.(starlark.String)
+		if !ok {
+			return "", fmt.Errorf("adapter.invoke did not return JSON text")
+		}
+		result = string(value)
+	}
+	if op == "start" && s.progress && !s.matchesProgressOpening(data, result) {
+		return "", fmt.Errorf("progress opening stacks do not match the committed permutations")
+	}
+	if commit {
+		s.state = starlark.String(result)
+		s.native, s.nativeText = next, s.state
+	}
+	return result, nil
+}
+
+func (s Session) CommittedState() string {
+	if s.native != nil && s.state == "" {
+		// A native commit is normalized and usable by the JSON encoder.
+		text, _ := encodeValue(thread(transitionSteps), s.native)
+		return text
+	}
+	return string(s.state)
+}

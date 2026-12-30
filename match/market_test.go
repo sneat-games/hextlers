@@ -39,7 +39,7 @@ func table(t *testing.T, s *Session) tradeBoard {
 func marketFixture(t *testing.T, s *Session, patch map[string]any) {
 	t.Helper()
 	var data map[string]any
-	if err := json.Unmarshal([]byte(s.state), &data); err != nil {
+	if err := json.Unmarshal([]byte(s.CommittedState()), &data); err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range patch {

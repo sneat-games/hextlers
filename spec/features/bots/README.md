@@ -25,6 +25,10 @@ Every bot makes its decisions in one Starlark script shared across all supported
 
 Provide a bot only its seat's permitted view and the same discovered legal actions as other players. No board mutation, system time, arbitrary network access, hidden opponent state or unrecorded randomness. Pin the script and version for the seat activation. The authority rechecks a proposed action on current state. Record bot choices, including waits, rejected proposals, discarded operations and their consumed random draws, against logical ticks for reproducible replay. Use the audited game RNG for any random choice.
 
+#### REQ: shared-runtime
+
+Run authored and embedded strategies through the same bounded Starlark runtime with any compatible rule selection. Keep the last successful position frozen between operations. Give state-changing operations detached working state and publish it only on success. Preserve canonical replay semantics, including object key order, arrays and numeric types, and the existing JSON contract for saved positions and public responses. The trusted local simulator accepts a strategy file with one or more extensions, with either bank or peer trading.
+
 #### REQ: selection
 
 The host lists available bots. A player chooses a bot and, when supported, its difficulty level. Changing level does not change the script. Hide the level control when the bot declares no difficulty. A bot can independently declare optional strategy parameters such as risk appetite or aggression. A skilled bot can be cautious or aggressive.
@@ -66,6 +70,10 @@ An outstanding trade does not force the bot to keep trading. On the next eligibl
 ### AC: authorship
 
 **Given** a candidate bot, **when** registered for play, **then** require a unique repository, pinned Starlark entry point and controlled capabilities. Refuse a first-party bot missing formal or Specs Core evidence. Permit a community strategy without these optional artefacts subject to the same runtime restrictions. Compare two replays of a fixture and check hidden information stays unavailable.
+
+### AC: shared-runtime
+
+**Given** a custom strategy with Farm and Storm Ports, **when** the same seeded game runs through the shared runtime and the JSON reference runner, **then** decisions, committed positions, draws, trades and rule events agree after each action in both trading modes. Full player views expose the same menu, market restrictions and rule statistics. Unsupported or cyclic values fail without changing the last committed position or random stream.
 
 ## Open Questions
 
