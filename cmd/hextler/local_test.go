@@ -11,7 +11,7 @@ import (
 )
 
 func TestLocalCommands(t *testing.T) {
-	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "simulate extra", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
+	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "simulate extra", "simulate -peer-trades -mode unknown", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
 		if err := run(strings.Fields(args), io.Discard); err == nil {
 			t.Error("accepted", args)
 		}
@@ -40,6 +40,84 @@ func TestLocalCommands(t *testing.T) {
 		if err := local(t.Context(), strings.Fields(tc.args), strings.NewReader(tc.input), &out); err != nil || !strings.Contains(out.String(), tc.want) {
 			t.Fatal(tc.args, err, out.String())
 		}
+	}
+}
+
+func TestSimulatePeerTrades(t *testing.T) {
+	args := strings.Fields("simulate -peer-trades -seats 4 -seed 1")
+	var first, second bytes.Buffer
+	for _, out := range []*bytes.Buffer{&first, &second} {
+		if err := local(t.Context(), args, strings.NewReader(""), out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if first.String() != second.String() {
+		t.Fatal("same-seed simulations returned different results", first.String(), second.String())
+	}
+	var result struct{ Winner, Decisions, PeerOffers int }
+	if err := json.Unmarshal(first.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Winner == 0 || result.Decisions == 0 || result.PeerOffers == 0 {
+		t.Fatal("simulation did not finish with peer trades", result)
+	}
+	// An extension keeps the regular table runner and still reports offers.
+	args = strings.Fields("simulate -peer-trades -extension ../../packs/storm-ports -seats 4 -seed 1 -goal 6")
+	first.Reset()
+	if err := local(t.Context(), args, strings.NewReader(""), &first); err != nil {
+		t.Fatal(err)
+	}
+	result = struct{ Winner, Decisions, PeerOffers int }{}
+	if err := json.Unmarshal(first.Bytes(), &result); err != nil || result.Winner == 0 || result.PeerOffers == 0 {
+		t.Fatal("extension simulation did not finish with peer trades", result, err)
+	}
+}
+
+type terminalReader func() string
+
+func (input terminalReader) Read(p []byte) (int, error) { return copy(p, input()), nil }
+
+func TestTerminalWaitsForInvitedHuman(t *testing.T) {
+	var out bytes.Buffer
+	stage, offerAt := 0, 0
+	input := terminalReader(func() string {
+		text := out.String()
+		switch stage {
+		case 0:
+			// Use Scout for seat one's own decisions until an opponent invites it.
+			for _, line := range strings.Split(text[strings.LastIndex(text, "\nTurn ")+1:], "\n") {
+				if data, ok := strings.CutPrefix(line, "Market (trade JSON) "); ok {
+					var market match.MarketView
+					if err := json.Unmarshal([]byte(data), &market); err != nil {
+						t.Fatal(err)
+					}
+					if !market.Open && market.Offer != nil && len(market.Offer.Replies) == 0 {
+						if len(market.Offer.Peers) != 1 || market.Offer.Peers[0] != 1 {
+							t.Fatal("terminal displayed an offer for another seat", market.Offer.Peers)
+						}
+						stage, offerAt = 1, len(text)
+						return "board\n"
+					}
+				}
+			}
+			return "scout\n"
+		case 1:
+			next := text[offerAt:]
+			if !strings.Contains(next, "Robber ") || strings.Contains(next, "Turn ") {
+				t.Fatal("viewing the board advanced the negotiation instead of waiting for the reply", next)
+			}
+			stage, offerAt = 2, len(text)
+			return "trade {\"Op\":\"pass\"}\n"
+		default:
+			if strings.Contains(text[offerAt:], "Trade unavailable") {
+				t.Fatal("terminal did not accept the delayed human reply")
+			}
+			return "quit\n"
+		}
+	})
+	err := local(t.Context(), strings.Fields("play -seats 4 -seed 1"), input, &out)
+	if stage != 2 || err == nil || !strings.Contains(err.Error(), "game abandoned") {
+		t.Fatal("terminal did not wait for a human reply to a Scout offer", stage, err)
 	}
 }
 

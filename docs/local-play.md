@@ -7,9 +7,19 @@ go build -o ./hextler ./cmd/hextler
 ./hextler play -seats 3 -goal 4 -seed 7
 ```
 
-You are seat one. The other seats use Scout. Enter the number beside a move, starting at zero. Type `trade` followed by a JSON command [as shown below](#trading), `board` to see terrain, numbered corners, occupants and roads, `scout` for one assisted decision, or `quit` to abandon the game. A roll or a hidden draw happens automatically. A menu starting with `wait` lets you finish the current phase. Terminal play has no wall clock.
+You are seat one. The other seats use Scout. Enter the number beside a move, starting at zero. Type `trade` followed by a JSON command [as shown below](#trading), `board` to see terrain, numbered corners, occupants and roads, `scout` for one assisted decision, or `quit` to abandon the game. A roll or a hidden draw happens automatically. A menu starting with `wait` lets you finish the current phase. Terminal play has no wall clock. When a Scout invites you to trade, the game displays the offer and waits for your reply. You can inspect the board before responding.
 
 Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knights, 13 points). Each accepts 2–4 total seats and a custom goal of 4–30. For terminal play and simulation the seed defaults to 1. The default limit is 2,000 decisions. Supply `-limit` from 1 through 100,000 to change it. The final JSON line gives the seed, selected pack fingerprints, decisions, limit, scores and winner. A winner of zero means the limit was reached. Seat arrays reserve index zero.
+
+## Simulate four Scouts
+
+```sh
+./hextler simulate -peer-trades -seats 4 -seed 1
+./hextler simulate -peer-trades -seats 4 -mode expansion -seed 1
+go test ./match -run '^$' -bench '^BenchmarkFourScoutGames$' -benchtime=5x
+```
+
+The simulation runs each available Scout decision immediately. It visits unanswered invitees before the active seat can resolve their offer. With `-peer-trades`, the result includes `PeerOffers`. Plain `simulate` uses bank trades. With the bundled rules, the peer-trading simulation keeps committed positions in the Starlark runtime between actions. Extension simulations use the regular match runner. The benchmark measures one complete four-Scout game per iteration and reports actions and published offers per game. Reuse the same seed, game settings and pinned rules to reproduce a game.
 
 ## Play with your own rule
 

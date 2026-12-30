@@ -41,9 +41,11 @@ The living active player can exchange one or more whole lots of the same exchang
 
 Invite one or more eligible players at once. Either side of an invitation can specify 1–99 of Any card instead of a fixed basket. Require an exact reply and a final confirmation before settling. Each exact basket contains 0–99 of each enabled kind, at least one card overall and no kind appearing on both sides. Check only the sender's funds on offer and only the responder's on reply. A recipient can pass, agree or counter once, in the recipient's own perspective. A counter binds that partner to the revised terms alone. A pass closes a response. Only the active player can settle one response. Recheck both balances against those exact terms. Settling closes every other response. The active player can withdraw the whole offer.
 
-Allow three published proposals, including withdrawn proposals, and one completed negotiated deal per distinct opponent per active turn. Reset both limits on rotation. Bank trades can repeat because each consumes more cards than it returns. A Scout initiates at most one proposal in its turn.
+Allow three published proposals, including withdrawn proposals, and one completed negotiated deal per distinct opponent per active turn. Reset both limits on rotation. Bank trades can repeat because each consumes more cards than it returns. Scout starts with a modest offer and can improve the terms when no acceptable reply arrives. Stop raising the offer at the proposal limit or when the bank is as cheap.
 
 Apply the [bot schedule](../bots/README.md) to trade decisions, including waiting, acceptance, changing a quote or withdrawing. There is no instant extra invocation on a counteroffer. No operation reads opponents’ private inventories. The authority evaluates both sides and returns a neutral unavailable result to others on failure. Never broadcast underlying inventory changes or internal revision numbers. Explicit terms go only to the participants until settlement. Completed trades identify the parties and exchanged lots in the public log. Count volume and partners once per completion.
+
+Terminal play waits at the human's prompt for a reply. All-Scout simulations service invitees and resolve offers in order without timing delays.
 
 #### REQ: settle
 

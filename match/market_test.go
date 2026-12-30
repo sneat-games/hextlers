@@ -56,6 +56,14 @@ func marketFixture(t *testing.T, s *Session, patch map[string]any) {
 // starts mandatory discards, so use a non-producing eight instead.
 func marketRoll(t *testing.T, s *Session, city bool) snapshot {
 	t.Helper()
+	if city {
+		return marketRollEight(t, s, "[2,6,6]")
+	}
+	return marketRollEight(t, s, "[2,6]")
+}
+
+func marketRollEight(t *testing.T, s *Session, dice string) snapshot {
+	t.Helper()
 	terrain := table(t, s).Terrain
 	for _, tile := range terrain {
 		if tile[1] == 8 {
@@ -63,10 +71,7 @@ func marketRoll(t *testing.T, s *Session, city bool) snapshot {
 		}
 	}
 	marketFixture(t, s, map[string]any{"terrain": terrain})
-	if city {
-		return run(t, s, "roll", "[2,6,6]")
-	}
-	return run(t, s, "roll", "[2,6]")
+	return run(t, s, "roll", dice)
 }
 
 func (b tradeBoard) cmd(kind string, terms ...any) string {
@@ -339,11 +344,13 @@ func TestMarketAllKinds(t *testing.T) {
 }
 
 // specscore:verifies feature/trading#ac:negotiation
-func TestMarketScout(t *testing.T) {
-	s, err := New(false)
+func TestRetainedMarketScout(t *testing.T) {
+	pin, err := PreBasketStandardBundle().Compile()
 	if err != nil {
 		t.Fatal(err)
 	}
+	session := pin.Open()
+	s := &session
 	run(t, s, "start", `["standard","off",3,"place"]`)
 	for range 12 {
 		run(t, s, "step", "0")
@@ -398,22 +405,44 @@ func TestMarketScout(t *testing.T) {
 	}
 }
 
+const scoutProjectionProbe = `
+def choose(menu, level, risk, aggression, pending=False, board=None):
+    return 0 if board == None else board
+def trade(view, *args):
+    return view
+`
+
+func marketProjectionSession(t *testing.T, ids string) *Session {
+	t.Helper()
+	sel, err := packs.Compose(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := bind(sel, scoutProjectionProbe, bridge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // specscore:verifies feature/trading#ac:negotiation
 func TestMarketProjection(t *testing.T) {
-	sel, err := packs.Compose("standard,cities-and-knights,conquestor,farm,iron-world")
-	if err != nil {
-		t.Fatal(err)
-	}
 	// Observe the actual dictionary crossing the adapter boundary. A change in
 	// a different invitee's reply cannot alter what this responder receives.
-	s, err := bind(sel, "def choose(*args): return 0\ndef trade(view,*args): return view\n", bridge)
-	if err != nil {
-		t.Fatal(err)
+	s := marketProjectionSession(t, "standard,cities-and-knights,conquestor,farm,iron-world")
+	x := opening(t, s, 4, "expansion", false)
+	for i, site := range x.Sites {
+		if site[0] == float64(2) && site[1] == float64(2) {
+			x.Walls[i] = 2
+			break
+		}
 	}
-	opening(t, s, 4, "expansion", false)
+	const robber = 0
 	marketFixture(t, s, map[string]any{
-		"bank":  [][]int{{}, {3, 2, 1, 1, 2, 3}, {1, 3, 2, 1, 4, 5}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},
-		"goods": [][]int{{}, {0, 0, 0}, {1, 2, 3}, {0, 0, 4}, {0, 0, 0}},
+		"bank":   [][]int{{}, {3, 2, 1, 1, 2, 3}, {1, 3, 2, 1, 4, 5}, {1, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},
+		"goods":  [][]int{{}, {0, 0, 0}, {1, 2, 3}, {0, 0, 4}, {0, 0, 0}},
+		"walls":  x.Walls,
+		"robber": robber,
 	})
 	marketRoll(t, s, true)
 	b := table(t, s)
@@ -421,30 +450,46 @@ func TestMarketProjection(t *testing.T) {
 	b = exchange(t, s, b.cmd("offer", wood, cloth, []int{2, 3}))
 	bad(t, s, "decide", "[2,2,2,4]")
 	fork := *s
-	// Change the third player's private holdings without changing their
-	// public card count. Pass and acceptance must also look identical to #2.
+	// Change the third player's private hand without changing its market-card
+	// total. Pass and acceptance must also look identical to seat two.
 	marketFixture(t, &fork, map[string]any{
-		"goods": [][]int{{}, {0, 0, 0}, {1, 2, 3}, {4, 0, 0}, {0, 0, 0}},
+		"bank":  [][]int{{}, b.Bank[1], b.Bank[2], {0, 0, 1, 0, 0, 0}, b.Bank[4]},
+		"goods": [][]int{{}, b.Goods[1], b.Goods[2], {0, 4, 0}, b.Goods[4]},
 	})
 	exchange(t, &fork, b.cmd("pass", 3))
 	b = exchange(t, s, b.cmd("reply", 3, wood, cloth))
+	marketFixture(t, s, map[string]any{"progress": map[string]any{"hands": [][]string{{}, {"patent"}, nil, {"sage"}}}})
+	marketFixture(t, &fork, map[string]any{"progress": map[string]any{"hands": [][]string{{}, {"sage", "spy"}, nil, {"spy"}}}})
 	responder := decide(t, s, 2)
 	if responder != decide(t, &fork, 2) {
-		t.Fatal("a response leaked to another invitee")
+		t.Fatal("another seat's hidden hand or response leaked to the responder")
+	}
+	type scoutFacts struct {
+		Mine, Totals, Scores, Limits []int
+		Goal                         int
+		Cost                         map[string][]int
 	}
 	var view struct {
-		Mine     []int
+		scoutFacts
+		Board struct {
+			Player, Stock int
+			Mode          string
+			Opening       bool
+			Income        [][][]any
+			Sites         [][2]int
+			Roads, Edges  [][]int
+		}
 		Menu     [][]any
 		Partners []int
 		Market   struct {
-			Kinds []int
-			Offer struct {
+			Kinds, Rates []int
+			Offer        struct {
 				Peers   []int
 				Replies map[string]any
 			}
 		}
 	}
-	if err = json.Unmarshal([]byte(responder), &view); err != nil {
+	if err := json.Unmarshal([]byte(responder), &view); err != nil {
 		t.Fatal(err)
 	}
 	if len(view.Menu) != 0 || len(view.Partners) != 0 || len(view.Market.Offer.Replies) != 0 ||
@@ -452,15 +497,85 @@ func TestMarketProjection(t *testing.T) {
 		!slices.Equal(view.Market.Offer.Peers, []int{2}) || !slices.Equal(view.Mine, []int{1, 3, 2, 1, 4, 5, 1, 2, 3}) {
 		t.Fatal("unexpected responder view", responder)
 	}
+	if view.Goal != 13 || !slices.Equal(view.Scores, b.Score) || !slices.Equal(view.Limits, []int{0, 7, 9, 7, 7}) ||
+		!slices.Equal(view.Totals, []int{0, 15, 22, 5, 0}) || !reflect.DeepEqual(view.Cost, b.Cost) {
+		t.Fatal("incorrect public facts", view.scoutFacts)
+	}
+	if view.Board.Player != 2 || view.Board.Mode != "expansion" || view.Board.Stock != b.Stock[2] || view.Board.Opening ||
+		!reflect.DeepEqual(view.Board.Roads, b.Roads) || !reflect.DeepEqual(view.Board.Edges, b.Edges) || len(view.Board.Sites) != len(b.Sites) {
+		t.Fatal("incorrect public board", view.Board)
+	}
+	for i, site := range view.Board.Sites {
+		if float64(site[0]) != b.Sites[i][0] || float64(site[1]) != b.Sites[i][1] {
+			t.Fatal("wrong owner or building level at", i, site)
+		}
+		entries := [][]any{}
+		for tile, terrain := range b.Terrain {
+			if tile != robber && terrain[0] >= 0 && slices.Contains(b.Tiles[tile], i) {
+				entries = append(entries, []any{float64(terrain[0]), float64(terrain[1]), b.Guilds[tile] >= 0})
+			}
+		}
+		if !reflect.DeepEqual(view.Board.Income[i], entries) {
+			t.Fatal("wrong production at", i, view.Board.Income[i], entries)
+		}
+	}
 	exchange(t, s, b.cmd("pass", 2))
 	actor := decide(t, s, 1)
-	if err = json.Unmarshal([]byte(actor), &view); err != nil {
+	if err := json.Unmarshal([]byte(actor), &view); err != nil {
 		t.Fatal(err)
 	}
 	if len(view.Menu) == 0 || len(view.Market.Offer.Replies) != 2 || !slices.Equal(view.Mine, []int{5, 3, 1, 1, 2, 3, 0, 0, 0}) ||
-		!slices.Equal(view.Partners, []int{2, 3, 4}) {
+		!slices.Equal(view.Partners, []int{2, 3, 4}) || !slices.Equal(view.Market.Rates, b.Market.Rates[:]) {
 		t.Fatal("unexpected active projection", actor)
 	}
+	choice, err := s.Run("bot", "[2,2,2]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var choiceBoard struct {
+		scoutFacts
+		Player int
+		Mode   string
+		Ports  [][]int
+	}
+	if err = json.Unmarshal([]byte(choice), &choiceBoard); err != nil {
+		t.Fatal(err)
+	}
+	if choiceBoard.Player != 1 || choiceBoard.Mode != "expansion" || len(choiceBoard.Ports) == 0 || !reflect.DeepEqual(choiceBoard.scoutFacts, view.scoutFacts) {
+		t.Fatal("wrong choose projection", choiceBoard)
+	}
+}
+
+func TestMarketProjectionQuotesActiveCityDiscount(t *testing.T) {
+	s := marketProjectionSession(t, "standard,cities-and-knights")
+	run(t, s, "start", progressStart(trialStart, progressOrders))
+	for range 9 {
+		run(t, s, "step", "0")
+	}
+	run(t, s, "roll", "[2,3,1]")
+	var state struct{ Progress map[string]any }
+	if err := json.Unmarshal([]byte(s.state), &state); err != nil {
+		t.Fatal(err)
+	}
+	state.Progress["clinic"] = [][]int{{1, 2}, {4, 1}}
+	marketFixture(t, s, map[string]any{"progress": state.Progress})
+	b := table(t, s)
+	wood, stone := basket{1}, basket{1: 1}
+	b = exchange(t, s, b.cmd("offer", wood, stone, []int{2}))
+	checkPrice := func(view string, own, opponent []int) {
+		t.Helper()
+		var data struct{ Cost, OpponentCost map[string][]int }
+		if err := json.Unmarshal([]byte(view), &data); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(data.Cost["city"], own) || !slices.Equal(data.OpponentCost["city"], opponent) {
+			t.Fatal("wrong projected city prices", data.Cost["city"], data.OpponentCost["city"], own, opponent)
+		}
+	}
+	discounted := []int{0, 2, 0, 0, 1, 0}
+	checkPrice(decide(t, s, 2), b.Cost["city"], discounted)
+	exchange(t, s, b.cmd("pass", 2))
+	checkPrice(decide(t, s, 1), discounted, b.Cost["city"])
 }
 
 // specscore:verifies feature/trading#ac:payments

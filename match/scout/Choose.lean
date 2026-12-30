@@ -92,6 +92,24 @@ theorem highYield :
 theorem cityBonus :
     value [] true [(0,6,true)] > value [] true [(2,6,false)] := by decide
 
+def developmentValue (covered : List Yield) (upgrade contested : Bool) (xs : List Yield) : Nat :=
+  value covered upgrade xs + if !upgrade && contested then 8 else 0
+
+theorem contestedValue (covered xs : List Yield) :
+    developmentValue covered false true xs = developmentValue covered false false xs + 8 := by
+  simp [developmentValue]
+
+theorem upgradeIgnoresThreat (covered xs : List Yield) :
+    developmentValue covered true true xs = developmentValue covered true false xs := by
+  simp [developmentValue]
+
+def ownMetropolisAvailable (expansion unlocked : Bool) (base : Nat) : Bool :=
+  expansion && unlocked && base == 2
+
+theorem lockedMetropolisUnavailable (expansion : Bool) (base : Nat) :
+    ownMetropolisAvailable expansion false base = false := by
+  simp [ownMetropolisAvailable]
+
 def examples : List Nat :=
   [value [] false [(2,2,false)], value [] false [(0,8,true)],
    value [] false [(0,6,true),(0,6,true)], value [] false [(0,6,true),(1,8,true)],
@@ -148,6 +166,84 @@ theorem keepSupply (stock cost reserve : Nat) (h : canPay stock cost reserve = t
     stock - cost ≥ reserve := by
   simp [canPay] at h
   omega
+
+def peerPrice (wanted ours theirs : Nat) : Nat :=
+  let adjusted := if theirs + 3 ≤ ours then wanted + 1
+    else if ours + 3 ≤ theirs then wanted - 1 else wanted
+  max 1 (min 3 adjusted)
+
+theorem peerPriceBounds (wanted ours theirs : Nat) :
+    1 ≤ peerPrice wanted ours theirs ∧ peerPrice wanted ours theirs ≤ 3 := by
+  exact ⟨Nat.le_max_left _ _, Nat.max_le.mpr ⟨by decide, Nat.min_le_left _ _⟩⟩
+
+theorem wealthOrdering (wanted ours a b : Nat) (h : a ≤ b) :
+    peerPrice wanted ours b ≤ peerPrice wanted ours a := by
+  by_cases ha : a + 3 ≤ ours <;> by_cases hb : b + 3 ≤ ours <;>
+    by_cases hc : ours + 3 ≤ a <;> by_cases hd : ours + 3 ≤ b <;>
+    simp [peerPrice, ha, hb, hc, hd] <;> omega
+
+def stagePrice (wanted sent : Nat) : Nat := max 1 (wanted - 1) + sent
+
+def canRaise (wanted sent ceiling reserve bank : Nat) : Bool :=
+  sent < 3 && stagePrice wanted sent ≤ ceiling && stagePrice wanted sent ≤ reserve &&
+    (bank == 0 || stagePrice wanted sent < bank)
+
+theorem nextStageImproves (wanted sent : Nat) :
+    stagePrice wanted sent < stagePrice wanted (sent + 1) := by
+  simp [stagePrice]
+
+theorem priceRespectsCaps (wanted sent ceiling reserve bank : Nat)
+    (allowed : canRaise wanted sent ceiling reserve bank = true) :
+    sent < 3 ∧ stagePrice wanted sent ≤ ceiling ∧ stagePrice wanted sent ≤ reserve := by
+  simp [canRaise] at allowed
+  omega
+
+def discardPremium (wanted received wallet limit : Nat) : Bool :=
+  wanted == 2 && received == 2 && 0 < limit && wallet - 1 == limit
+
+theorem premiumRemovesExposure (wanted received wallet limit : Nat)
+    (allows : discardPremium wanted received wallet limit = true) :
+    wallet > limit ∧ wallet + received - 3 = limit := by
+  simp [discardPremium] at allows
+  omega
+
+def soleBuildWin (goal own : Nat) (opponents : List Nat) : Bool :=
+  0 < goal && goal ≤ own + 1 && opponents.all (fun n => n < own + 1)
+
+theorem rejectsTiedWin (goal own : Nat) (opponents : List Nat) (tied : own + 1 ∈ opponents) :
+    soleBuildWin goal own opponents = false := by
+  simp only [soleBuildWin, Bool.and_eq_false_imp]
+  intro _
+  cases h : opponents.all (fun n => decide (n < own + 1))
+  · rfl
+  · have impossible := List.all_eq_true.mp h (own + 1) tied
+    simp at impossible
+
+theorem coverShortfall (stock paid cost received : Nat)
+    (held : paid ≤ stock) (reserve : paid ≤ stock - cost) (fills : cost - stock ≤ received) :
+    cost ≤ stock - paid + received := by omega
+
+def keepsFunded (stock paid cost received : Nat) : Bool :=
+  paid ≤ stock && (stock < cost || cost ≤ stock - paid + received)
+
+theorem keepFunded (stock paid cost received : Nat) (funded : cost ≤ stock)
+    (safe : keepsFunded stock paid cost received = true) :
+    cost ≤ stock - paid + received := by
+  simp [keepsFunded] at safe
+  omega
+
+def betterReply (price altPrice : Nat) (rival altRival : Bool) (points altPoints : Nat) : Bool :=
+  price < altPrice || (price == altPrice &&
+    ((!rival && altRival) || (rival == altRival && points < altPoints)))
+
+theorem preferLowerScore (price low high : Nat) (rival : Bool) (h : low < high) :
+    betterReply price price rival rival low high = true := by simp [betterReply, h]
+
+theorem preferNonrival (price ours theirs : Nat) :
+    betterReply price price false true ours theirs = true := by simp [betterReply]
+
+theorem preferCheaper (price altPrice ours theirs : Nat) (rival altRival : Bool) (h : price < altPrice) :
+    betterReply price altPrice rival altRival ours theirs = true := by simp [betterReply, h]
 
 def propose (v : View) : Json := Id.run do
   let actions := ["settle","city","metropolis","farm","improve","wall","discard","attack","defeat","capture"]
@@ -230,6 +326,12 @@ def main (args : List String) : IO Unit := do
     for n in Board.examples do IO.println n
     return
   if args == ["market"] then return ← Market.compareViews
+  if args == ["public-prices"] then
+    for wanted in [1:4] do
+      for ours in [0:11] do
+        for theirs in [0:11] do
+          IO.println (Market.peerPrice wanted ours theirs)
+    return
   for l in [1:4] do
     for r in [1:4] do
       for a in [1:4] do

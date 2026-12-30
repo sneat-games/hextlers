@@ -26,6 +26,11 @@ func EmbeddedStandardBundle() StandardBundle {
 }
 
 func standardBundle(sel catalogue) StandardBundle {
+	// The current catalogue and this retained bundle initially share the
+	// same providers. Only an explicit pin selects the older bridge and Scout.
+	if pinned, ok := sel.(StandardBundle); ok && pinned == PreBasketStandardBundle() {
+		return pinned
+	}
 	std, _ := sel.Program("standard")
 	dev, ok := sel.Program("develop")
 	if std == preDealtStandard && dev == preDealtDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preDealtCards {
