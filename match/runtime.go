@@ -295,12 +295,19 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 		return "", fmt.Errorf("oversize argument")
 	}
 	limit := uint64(transitionSteps)
-	readonly := op == "bot" || op == "decide" || op == "bankbot" || op == "progress-catalog" || op == "progress-number-tiles"
+	botDecision := op == "bot" || op == "decide" || op == "bankbot"
+	readonly := botDecision || op == "progress-catalog" || op == "progress-number-tiles"
 	if readonly {
 		limit = decisionSteps
 	}
 	commit := !readonly && op != "quote"
 	worker := thread(limit)
+	var income *incomeCache
+	if botDecision {
+		income = new(incomeCache)
+		*income = s.income
+		worker.SetLocal(incomeCacheKey, income)
+	}
 	var input starlark.Value = s.state
 	if s.nativeAdapter {
 		worker.SetLocal(nativeResult, true)
@@ -341,6 +348,11 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 	}
 	if op == "start" && s.progress && !s.matchesProgressOpening(data, result) {
 		return "", fmt.Errorf("progress opening stacks do not match the committed permutations")
+	}
+	if income != nil {
+		s.income = *income
+	} else if op == "start" {
+		s.income = incomeCache{}
 	}
 	if commit {
 		s.state = starlark.String(result)

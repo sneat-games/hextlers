@@ -45,6 +45,8 @@ match/legacy/bridge.star
 match/legacy/choose.star
 match/legacy/develop.star
 match/legacy/standard.star
+match/map_facts.go
+match/map_facts_test.go
 match/market_test.go
 match/pinned.go
 match/pinned_test.go
