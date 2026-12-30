@@ -40,13 +40,13 @@
     }
   },
   "scout": {
-    "commit": "535a9b8a03e8a34069e36dc9cb70c8cd648f3412",
+    "commit": "458395c04e960f7d6cdf86c75fad12ca62e86480",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
-      "pack/Choose.lean": "f4de601311363209b0c5f22ab7099473edb2d3fe6ba834b3dc8edec3498ebabb",
-      "pack/choose.star": "e90f21a6c4a29da46181c2d89971ce13d778156d7771a14f3fe611edffd90fdf",
-      "pack/manifest.json": "17107a903b17a6107fc2fc1ce09d0a9f212b77a69f2fe30800420eb850e4ca5b",
-      "spec/features/scout/README.md": "82329458fc30cd599325a389d843be3ccff4d419f58ddc4e9e92fbda1e092aae"
+      "pack/Choose.lean": "dd16e7398605175e284a4b8d448ec0beb5e0ea813c590746156f96882433e9fb",
+      "pack/choose.star": "a14d4d3107b163660ec479009e10a4acc85a0811d9e66458178a45225b7eea93",
+      "pack/manifest.json": "cf46c9ee87681c131d11cb3c3c461e53967aa131075e8e781f2ba6393706a314",
+      "spec/features/scout/README.md": "f5dd32330ee028e3667993695882338fafd401ab3dc21cf013614babe11ca66f"
     }
   },
   "standard": {

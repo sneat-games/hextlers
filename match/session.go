@@ -121,11 +121,15 @@ type catalogue interface {
 
 // specscore:implements feature/free-play#req:defense
 func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
+	return bindWithJSON(sel, strategy, adapterScript, sj.Module)
+}
+
+func bindWithJSON(sel catalogue, strategy, adapterScript string, jsonModule starlark.Value) (*Session, error) {
 	std, _ := sel.Program("standard")
 	dev, devOK := sel.Program("develop")
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
-	globals := starlark.StringDict{"json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
+	globals := starlark.StringDict{"json": jsonModule, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None}
@@ -310,18 +314,53 @@ def resolve_extras(s, move):
         if "reconcile" in ext:
             ext["reconcile"](s)
 
+def scout_wallet(s, seat):
+    return s["bank"][seat] + (s["goods"][seat] if "goods" in s else [0]*3)
+
+def scout_total(s, seat):
+    total = 0
+    for n in scout_wallet(s, seat):
+        total += n
+    return total
+
+def scout_cost(s, seat):
+    cost = {kind: price[:] for kind,price in s["cost"].items()}
+    if (seat == s["p"] and progress_enabled and "progressActor" in s and s["die"] and
+        not s["opening"] and not s["before"] and not s["progressPhase"]):
+        # A played city discount belongs in the actor's current build price.
+        for i, (owner, base, _) in enumerate(s["sites"]):
+            if owner == seat and base == 1:
+                cost["city"] = action_price(s,["city",i],city)
+                break
+    return cost
+
+def scout_facts(s, seat):
+    scores = s["score"]
+    return {"scores":scores[:], "goal":s["goal"], "limits":s["limits"][:],
+            "cost":scout_cost(s, seat),
+            "totals":[0] + [scout_total(s, seat) for seat in range(1,len(scores))]}
+
+def scout_board(s, seat):
+    income = [[] for _ in s["sites"]]
+    robber = s.get("robber",-1)
+    for i, (kind, roll) in enumerate(s["terrain"]):
+        if kind >= 0 and i != robber:
+            guild = "guilds" in s and s["guilds"][i] >= 0
+            for v in s["tiles"][i]:
+                income[v].append((kind, roll, guild))
+    metropolis = (s["mode"] == "expansion" and "cityRules" in s and
+                  max(s["levels"][seat]) >= s["cityRules"]["unlock"] and ask("develop","city","metropolis","own"))
+    return {"player":seat, "mode":s["mode"], "sites":[(owner,base) for owner,base,_ in s["sites"]],
+            "income":income, "roads":[r[:] for r in s["roads"]], "edges":[e[:] for e in s["edges"]],
+            "stock":s["stock"][seat], "opening":bool(s["opening"]), "metropolisUnlocked":metropolis}
+
 def choose_menu(s, args):
     pending = bool(s.get("progressPhase"))
     if board_strategy and "opening" in s and any([m[0] in ("settle","city","metropolis","road","progress-build") for m in s["menu"]]):
-        income = [[] for _ in s["sites"]]
-        for i, (kind, roll) in enumerate(s["terrain"]):
-            if kind >= 0:
-                guild = "guilds" in s and s["guilds"][i] >= 0
-                for v in s["tiles"][i]:
-                    income[v].append((kind, roll, guild))
-        board = {"player":s["p"], "sites":[(owner,base) for owner,base,_ in s["sites"]],
-                 "income":income, "roads":s["roads"], "edges":s["edges"],
-                 "stock":s["stock"][s["p"]], "opening":bool(s["opening"])}
+        seat, market = s["p"], s["market"]
+        board = dict(scout_board(s, seat), **scout_facts(s, seat))
+        board["mine"] = scout_wallet(s, seat)
+        board["ports"] = [port[:] for port in market["ports"]] if not market.get("closed") else []
         return choose(s["menu"], args[0], args[1], args[2], pending, board)
     if pending:
         return choose(s["menu"], args[0], args[1], args[2], True)
@@ -352,10 +391,11 @@ def decide(s, arg, bank_only=False):
         m["offer"] = dict(offer, replies={}, peers=[who])
     elif offer and len(offer["replies"]) != len(offer["peers"]):
         fail("pending responses")
-    hand = s["bank"][who]
-    view = {"seat":who, "active":p, "market":m, "partners":peers if p == who and not bank_only else [],
-            "mine":hand + (s["goods"][who] if "goods" in s else [0]*3),
-            "menu":s["menu"][:] if who == p else []}
+    view = dict(scout_facts(s, who), seat=who, active=p, market=m,
+                # Only the active seat can have a played turn discount.
+                opponentCost=scout_cost(s, p if who != p else 0),
+                partners=peers if p == who and not bank_only else [], mine=scout_wallet(s, who),
+                menu=[move[:] for move in s["menu"]] if who == p else [], board=scout_board(s, who))
     action = scout_trade(view,*arg[:3])
     if action == None and who == p and not offer:
         return choose_menu(s,arg[:3])
@@ -415,6 +455,11 @@ def invoke(raw, op, data):
     return json.encode(updated)
 ` + quoteBridge
 
+const (
+	decisionSteps   = 100000
+	transitionSteps = 2000000
+)
+
 func (s *Session) Run(op, data string) (string, error) {
 	maxArgBytes := 128
 	if op == "start" && s.progress {
@@ -423,10 +468,10 @@ func (s *Session) Run(op, data string) (string, error) {
 	if len(data) > maxArgBytes {
 		return "", fmt.Errorf("oversize argument")
 	}
-	limit := uint64(2000000)
+	limit := uint64(transitionSteps)
 	readonly := op == "bot" || op == "decide" || op == "bankbot" || op == "progress-catalog" || op == "progress-number-tiles"
 	if readonly {
-		limit = 100000
+		limit = decisionSteps
 	}
 	out, err := starlark.Call(thread(limit), s.runner, starlark.Tuple{s.state, starlark.String(op), starlark.String(data)}, nil)
 	if err != nil {

@@ -29,6 +29,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	var dirs []string
 	var seed uint64
 	var humans, limit int
+	var peerTrades bool
 	if command == "serve" {
 		f.StringVar(&address, "listen", "127.0.0.1:8080", "local address")
 		f.IntVar(&humans, "humans", 2, "players to wait for before starting")
@@ -38,6 +39,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		usage := "extension folder, repeat for several"
 		if command == "simulate" {
 			usage += " (trusted only, executes Lean)"
+			f.BoolVar(&peerTrades, "peer-trades", false, "let Scouts offer and respond to peer trades")
 		}
 		f.Func("extension", usage, func(dir string) error {
 			dirs = append(dirs, dir)
@@ -78,13 +80,6 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	if err != nil {
 		return err
 	}
-	table, err := match.OpenTable(selection, *mode, *seats, *goal, entropy)
-	if err != nil {
-		return err
-	}
-	if command == "serve" {
-		return serve(ctx, address, newRoom(table, humans), out)
-	}
 	result := struct {
 		Seed             uint64
 		Decisions, Limit int
@@ -92,18 +87,38 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		Validation       packs.Report
 		Winner           int
 		Score            []int
+		PeerOffers       *int `json:",omitempty"`
 		// Rules counts what each house rule did, with one number for each seat.
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
+	if peerTrades && len(dirs) == 0 {
+		game, err := match.SimulateScouts(*mode, *seats, *goal, limit, entropy)
+		if err != nil {
+			return err
+		}
+		result.Decisions, result.Winner, result.Score = game.Decisions, game.Winner, game.Score
+		result.PeerOffers = &game.PeerOffers
+		return json.NewEncoder(out).Encode(result)
+	}
+	table, err := match.OpenTable(selection, *mode, *seats, *goal, entropy)
+	if err != nil {
+		return err
+	}
+	if command == "serve" {
+		return serve(ctx, address, newRoom(table, humans), out)
+	}
+	if peerTrades {
+		result.PeerOffers = new(int)
+	}
 	scanner := bufio.NewScanner(in)
 	told := 0
 	for result.Decisions < limit && table.View(0).Won == 0 {
-		if command == "play" {
+		if command == "play" || peerTrades {
 			seat := table.Awaiting(1)
 			if seat == 0 {
 				seat = table.View(0).P
 			}
-			if seat == 1 {
+			if command == "play" && seat == 1 {
 				err = prompt(table, scanner, out)
 			} else {
 				err = table.ScoutTrade(seat)
@@ -115,6 +130,12 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
 		}
 		result.Decisions++
+		if peerTrades {
+			offer := table.View(table.View(0).P).Market.Offer
+			if offer != nil && len(offer.Replies) == 0 {
+				(*result.PeerOffers)++
+			}
+		}
 		// One decision can carry the game through several bots' rolls.
 		if command == "play" {
 			events := table.RuleEvents()

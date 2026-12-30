@@ -9,6 +9,8 @@ import (
 	"strconv"
 
 	"github.com/sneat-games/hextlers/packs"
+	sj "go.starlark.net/lib/json"
+	"go.starlark.net/starlark"
 )
 
 // Table owns one placed game and its random stream. Serialize all access.
@@ -20,6 +22,7 @@ type Table struct {
 	log     []Exchange
 	rules   []packs.HouseRule
 	events  []RuleEvent
+	native  *starlark.Dict
 }
 
 // Board is an allowlist of public fields. Seat arrays have a zero sentinel.
@@ -92,7 +95,15 @@ func (t *Table) View(seat int) SeatView {
 // OpenTable starts the selected trusted rules from a seed. Use a fresh
 // private seed for a live game and a fixed one for repeatable simulations.
 func OpenTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte) (*Table, error) {
-	s, err := bind(sel, bot, bridge)
+	return openTable(sel, mode, seats, goal, seed, false)
+}
+
+func openTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, native bool) (*Table, error) {
+	codec := sj.Module
+	if native {
+		codec = scoutJSON
+	}
+	s, err := bindWithJSON(sel, bot, bridge, codec)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +121,12 @@ func OpenTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte)
 	text, err := t.session.StartLive(string(data))
 	if err != nil {
 		return nil, err
+	}
+	if native {
+		// StartLive has already returned validated JSON from the bundled runner.
+		value, _ := starlark.Call(thread(transitionSteps), sj.Module.Members["decode"], starlark.Tuple{starlark.String(text)}, nil)
+		t.native = value.(*starlark.Dict)
+		t.native.Freeze()
 	}
 	return t, t.read(text)
 }
@@ -168,11 +185,7 @@ func (t *Table) ScoutTrade(seat int) error {
 }
 
 func (t *Table) scout(policy string, seat int) error {
-	op, args := "bot", "[2,2,2]"
-	if t.pos.Opening == 0 {
-		op, args = policy, fmt.Sprintf("[2,2,2,%d]", seat)
-	}
-	move, err := t.session.Run(op, args)
+	move, err := t.scoutDecision(policy, seat)
 	if err != nil {
 		return err
 	}
@@ -186,17 +199,28 @@ func (t *Table) scout(policy string, seat int) error {
 	return t.Step(index)
 }
 
+func (t *Table) scoutDecision(policy string, seat int) (string, error) {
+	op, args := "bot", "[2,2,2]"
+	if t.pos.Opening == 0 {
+		op, args = policy, fmt.Sprintf("[2,2,2,%d]", seat)
+	}
+	if t.native == nil {
+		return t.session.Run(op, args)
+	}
+	move, err := starlark.Call(thread(decisionSteps), t.session.runner, starlark.Tuple{t.native, starlark.String(op), starlark.String(args)}, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(move.(starlark.String)), nil
+}
+
 func (t *Table) apply(op, data string) error {
 	next := *t
 	market := op == "market"
 	command := data
 	rng := rand.New(&next.random)
 	for range 16 {
-		text, err := next.session.Run(op, data)
-		if err != nil {
-			return err
-		}
-		if err = next.read(text); err != nil {
+		if err := next.applyRule(op, data); err != nil {
 			return err
 		}
 		next.noteRules()
@@ -228,4 +252,15 @@ func (t *Table) apply(op, data string) error {
 		}
 	}
 	return errors.New("too many automatic transitions")
+}
+
+func (t *Table) applyRule(op, data string) error {
+	if t.native != nil {
+		return t.applyNative(op, data)
+	}
+	text, err := t.session.Run(op, data)
+	if err != nil {
+		return err
+	}
+	return t.read(text)
 }

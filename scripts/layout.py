@@ -47,6 +47,9 @@ match/legacy/standard.star
 match/market_test.go
 match/pinned.go
 match/pinned_test.go
+match/pre_basket.go
+match/pre_basket/bridge.star
+match/pre_basket/standard.star
 match/pre_dealt.go
 match/pre_dealt/bridge.star
 match/pre_dealt/choose.star
@@ -70,6 +73,8 @@ match/rules_test.go
 match/scout/Choose.lean
 match/scout/choose.star
 match/scout/manifest.json
+match/scout_market_test.go
+match/scout_simulate.go
 match/session.go
 match/session_test.go
 match/table.go
