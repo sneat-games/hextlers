@@ -10,7 +10,7 @@ const unscopedCardEffect = "card effect requires the scoped runner"
 func loadMatchModule(name, source string, scopedAuthority bool) (starlark.StringDict, error) {
 	options := &syntax.FileOptions{}
 	if !scopedAuthority {
-		return starlark.ExecFileOptions(options, thread(100000), name, source, nil)
+		return starlark.ExecFileOptions(options, thread(100000), name, source, moduleGlobals)
 	}
 	file, err := options.Parse(name, source, 0)
 	if err != nil {
@@ -27,12 +27,11 @@ func loadMatchModule(name, source string, scopedAuthority bool) (starlark.String
 			}}}
 		}
 	}
-	var noGlobals starlark.StringDict
-	program, err := starlark.FileProgram(file, noGlobals.Has)
+	program, err := starlark.FileProgram(file, moduleGlobals.Has)
 	if err != nil {
 		return nil, err
 	}
-	globals, err := program.Init(thread(100000), nil)
+	globals, err := program.Init(thread(100000), moduleGlobals)
 	globals.Freeze()
 	return globals, err
 }

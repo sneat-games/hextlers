@@ -25,6 +25,8 @@ type Session struct {
 	native         starlark.Value
 	nativeText     starlark.String
 	nativeAdapter  bool
+	readBoard      bool
+	canonical      bool
 	progress       bool
 	robber         bool
 	development    bool
@@ -130,6 +132,13 @@ type catalogue interface {
 // Only this Cities source uses the pending decision encoding projected below.
 const citiesPendingLayoutDigest = "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b"
 
+// Only these audited price hooks read the board without writing to it.
+// Review each callback independently of any changes to the layout digest.
+const (
+	readOnlyCitiesPrices   = "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b"
+	readOnlyStandardPrices = "64b1397dca15b1b18d67c208e6b8e93eb636b810e8a68b6730d8b37847662d67"
+)
+
 // specscore:implements feature/free-play#req:defense
 func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	return bindAdapter(sel, strategy, adapterScript, true)
@@ -141,7 +150,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	devDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(dev)))
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
-	globals := starlark.StringDict{"json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
+	globals := starlark.StringDict{"enumerate": moduleGlobals["enumerate"], "json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None, "route_length": starlark.None, "map_income": mapIncome,
@@ -153,7 +162,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		if source == "" {
 			continue
 		}
-		program, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread(100000), option.id, source, nil)
+		program, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread(100000), option.id, source, moduleGlobals)
 		if err != nil {
 			return nil, err
 		}
@@ -263,6 +272,11 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		return nil, fmt.Errorf("missing callable adapter.invoke")
 	}
 	session := &Session{runner: invoke, nativeAdapter: native, robber: globals["robber_enabled"] == starlark.True && adapter["robber_profile"] == starlark.True, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
+	// Every bot uses the same adapter. A custom bridge or price callback
+	// can write to arbitrary scratch fields. Only share board inputs when
+	// the adapter and the two callbacks that can receive the board are readers.
+	session.readBoard = adapterScript == bridge && (!session.progress ||
+		devDigest == readOnlyCitiesPrices && fmt.Sprintf("%x", sha256.Sum256([]byte(std))) == readOnlyStandardPrices)
 	session.development = session.robber && developmentTurns && strategy == bot && adapterScript == bridge
 	if session.progress {
 		catalog, err := session.Run("progress-catalog", "null")
