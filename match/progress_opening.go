@@ -22,7 +22,7 @@ func (s *Session) StartLive(data string) (string, error) {
 		}
 		if mode == "standard" && placement == "place" && s.robber {
 			var profile string
-			if len(args) != 7 || json.Unmarshal(args[6], &profile) != nil || profile != "robber" {
+			if len(args) != 7 || ((json.Unmarshal(args[6], &profile) != nil || profile != "robber") && (!s.development || !developmentProfile(args[6]))) {
 				return "", errors.New("placed Standard needs the robber profile")
 			}
 		}
@@ -49,6 +49,9 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 		var mode string
 		return s.robber && json.Unmarshal(args[0], &mode) == nil && mode == "standard"
 	}
+	if developmentProfile(args[6]) {
+		return s.development && matchesDevelopmentOpening(args[0], args[6], committed)
+	}
 	var orders [][]*int
 	var state struct {
 		Progress struct {
@@ -70,6 +73,43 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 				return false
 			}
 			used[*index] = true
+		}
+	}
+	return true
+}
+
+func developmentProfile(raw json.RawMessage) bool {
+	var profile map[string]json.RawMessage
+	return json.Unmarshal(raw, &profile) == nil && len(profile) == 1 && profile["development"] != nil
+}
+
+// The Standard provider draws from the front. Validate the actual opening stack
+// against the host's committed order before publishing the new state.
+func matchesDevelopmentOpening(mode, raw json.RawMessage, committed string) bool {
+	var order struct{ Development []*int }
+	var state struct{ Development struct{ Pile []string } }
+	var game string
+	const size = 25
+	if json.Unmarshal(mode, &game) != nil || game != "standard" ||
+		json.Unmarshal(raw, &order) != nil || len(order.Development) != size ||
+		json.Unmarshal([]byte(committed), &state) != nil || len(state.Development.Pile) != size {
+		return false
+	}
+	var used [size]bool
+	for i, index := range order.Development {
+		if index == nil || *index < 0 || *index >= size || used[*index] {
+			return false
+		}
+		used[*index] = true
+		want := "patrol"
+		switch {
+		case *index >= 19:
+			want = [...]string{"roadworks", "harvest", "levy"}[(*index-19)%3]
+		case *index >= 14:
+			want = "charter"
+		}
+		if state.Development.Pile[i] != want {
+			return false
 		}
 	}
 	return true
