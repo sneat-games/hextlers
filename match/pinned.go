@@ -33,6 +33,9 @@ func standardBundle(sel catalogue) StandardBundle {
 	}
 	std, _ := sel.Program("standard")
 	dev, ok := sel.Program("develop")
+	if std == preAllocationStandard && dev == preDealtDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preDealtCards {
+		return PreAllocationStandardBundle()
+	}
 	if std == preDealtStandard && dev == preDealtDevelopment && ok == "developed" && sel.CardPolicyManifest("develop") == preDealtCards {
 		return PreDealtStandardBundle()
 	}

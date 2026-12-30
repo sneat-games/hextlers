@@ -44,13 +44,13 @@ func (w *snapshotScratch) list(n int) (*starlark.List, []starlark.Value) {
 	return p, items
 }
 
-// The decision adapter reads these integer arrays and creates its own
-// projections. The market, menu, card context and other values can expose
-// nested mutable scratch to a script and must stay private to this call.
+// Only these arrays may be read from the frozen snapshot. In particular,
+// roads and edges are writable bot inputs. Copy them into invocation-local
+// lists once, so the decision adapter can pass those same rows to the bot.
 func boardArray(key starlark.Value) bool {
 	switch key {
-	case starlark.String("coords"), starlark.String("tiles"), starlark.String("edges"),
-		starlark.String("sites"), starlark.String("roads"), starlark.String("walls"),
+	case starlark.String("coords"), starlark.String("tiles"),
+		starlark.String("sites"), starlark.String("walls"),
 		starlark.String("levels"), starlark.String("terrain"), starlark.String("odds"),
 		starlark.String("guilds"), starlark.String("bank"), starlark.String("goods"),
 		starlark.String("score"), starlark.String("limits"):

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"go.starlark.net/starlark"
 )
 
 // A provider catalogue supplies source files without an explicit adapter pin.
@@ -255,6 +257,70 @@ func TestPinnedStandardConcurrentSessions(t *testing.T) {
 			}
 			if got, err := game.Run("step", "0"); err != nil || got != next {
 				t.Fatal("concurrent games disagreed on their transition", err)
+			}
+		})
+	}
+}
+
+// specscore:verifies feature/bots#ac:shared-runtime
+func TestPreAllocationBundleReplay(t *testing.T) {
+	b := PreAllocationStandardBundle()
+	// Recorded against the released engine before updating any sources.
+	if got := fmt.Sprintf("%x", b.Digest()); got != "ec5a7a2bca503813e30b024cf34950bf79e309e78527df2533507b7071663ebb" {
+		t.Fatal("archived source changed", got)
+	}
+	if standardBundle(providerCatalogue{b}) != b || b.Digest() == EmbeddedStandardBundle().Digest() {
+		t.Fatal("historical providers selected the current adapter or Scout")
+	}
+	pin, err := b.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := pin.Open()
+	if !original.SupportsDevelopment() || !original.SupportsProgress() {
+		t.Fatal("historical profile lost a supported deck")
+	}
+	run(t, &original, "start", developmentStart)
+	restored, err := pin.Restore(original.CommittedState())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 8 {
+		want, err := original.Run("bot", "[2,2,2]")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := restored.Run("bot", "[2,2,2]"); err != nil || got != want {
+			t.Fatal("restored opening decision", got, want, err)
+		}
+		run(t, &original, "step", want)
+		run(t, &restored, "step", want)
+		if restored.CommittedState() != original.CommittedState() {
+			t.Fatal("restored opening diverged")
+		}
+	}
+}
+
+func TestArchivedProgressLayout(t *testing.T) {
+	previous := PreAllocationStandardBundle()
+	script := strings.Replace(previous.Bridge, "def invoke(raw, op, data):", `def invoke(raw, op, data):
+    if op == "check":
+        return json.encode([scout_progress_context({"p": 1}, seat, phase, {"pending": [2,3]}) for seat in (1,2) for phase in ("red", "number-second")])`, 1)
+	for _, tc := range []struct{ name, dev, want string }{
+		{"historical", previous.Development, "[[2,3],[2,3],null,null]"},
+		{"new", EmbeddedStandardBundle().Development, "[[2,3],[2,3],null,null]"},
+		{"foreign", previous.Development + "\n# unaudited", "[null,null,null,null]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := previous
+			b.Development = tc.dev
+			session, err := bindAdapter(b, b.Scout, script, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := starlark.Call(thread(100000), session.runner, starlark.Tuple{starlark.String("null"), starlark.String("check"), starlark.String("null")}, nil)
+			if err != nil || result != starlark.String(tc.want) {
+				t.Fatal(result, err)
 			}
 		})
 	}

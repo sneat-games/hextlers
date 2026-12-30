@@ -194,7 +194,7 @@ func copyValue(value, previous starlark.Value, path []starlark.Value, depth int,
 			if err != nil {
 				return nil, err
 			}
-			_ = next.SetKey(jsonString(key.(starlark.String)), child)
+			_ = next.SetKey(jsonString(key), child)
 		}
 		return next, nil
 	case *starlark.List:
@@ -232,7 +232,7 @@ func copyValue(value, previous starlark.Value, path []starlark.Value, depth int,
 	case starlark.NoneType, starlark.Int, starlark.Bool:
 		return v, nil
 	case starlark.String:
-		return jsonString(v), nil
+		return jsonString(value), nil
 	case starlark.Float:
 		if math.Abs(float64(v)) <= math.MaxFloat64 {
 			return v, nil
@@ -273,9 +273,12 @@ func valueCost(value starlark.Value) int {
 	return 1
 }
 
-func jsonString(value starlark.String) starlark.String {
-	if !utf8.ValidString(string(value)) {
-		return starlark.String(string([]rune(string(value))))
+// Callers already checked the type. Keep the original boxed string for
+// valid UTF-8 so copying a snapshot doesn't re-box every key and value.
+func jsonString(value starlark.Value) starlark.Value {
+	text := string(value.(starlark.String))
+	if !utf8.ValidString(text) {
+		return starlark.String(string([]rune(text)))
 	}
 	return value
 }
