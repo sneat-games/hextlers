@@ -123,38 +123,21 @@ func jsonMember(expr syntax.Expr, name string) *syntax.Ident {
 	return receiver
 }
 
-// Mutable copies preserve the insertion order of a canonical or restored
-// snapshot. The snapshot owns only frozen, acyclic JSON values.
-func mutableCopy(value starlark.Value) starlark.Value {
-	switch v := value.(type) {
-	case *starlark.Dict:
-		next := starlark.NewDict(v.Len())
-		for key, item := range v.Entries() {
-			_ = next.SetKey(key, mutableCopy(item))
-		}
-		return next
-	case *starlark.List:
-		items := make([]starlark.Value, v.Len())
-		for i := range items {
-			items[i] = mutableCopy(v.Index(i))
-		}
-		return starlark.NewList(items)
-	default:
-		return value
-	}
-}
-
 // A canonical copy sorts keys, detaches aliases and converts iterable values
 // to lists, as an encode/decode round trip would.
 func copySnapshot(value starlark.Value) (starlark.Value, error) {
+	return snapshotAgainst(value, nil)
+}
+
+func snapshotAgainst(value, previous starlark.Value) (starlark.Value, error) {
 	// Bound host-side work on malformed structures such as deeply nested
 	// values or a small graph with exponentially many aliases.
 	budget := MaxStateBytes * 16
 	var ancestors [256]starlark.Value
-	return copyValue(value, ancestors[:0], 0, &budget)
+	return copyValue(value, previous, ancestors[:0], 0, &budget)
 }
 
-func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *int) (starlark.Value, error) {
+func copyValue(value, previous starlark.Value, path []starlark.Value, depth int, budget *int) (starlark.Value, error) {
 	*budget -= valueCost(value)
 	if *budget < 0 || depth >= cap(path) {
 		return nil, fmt.Errorf("JSON structure is too large")
@@ -166,7 +149,7 @@ func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *i
 		}
 		path = append(path, value)
 		ordered := true
-		var previous starlark.String
+		var previousKey starlark.String
 		for key := range v.Entries() {
 			key, ok := key.(starlark.String)
 			if !ok {
@@ -176,8 +159,8 @@ func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *i
 			if *budget < 0 {
 				return nil, fmt.Errorf("JSON structure is too large")
 			}
-			ordered = ordered && previous <= key
-			previous = key
+			ordered = ordered && previousKey <= key
+			previousKey = key
 		}
 		entries := v.Entries()
 		if !ordered {
@@ -193,9 +176,14 @@ func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *i
 				}
 			}
 		}
+		prior, _ := previous.(*starlark.Dict)
 		next := starlark.NewDict(v.Len())
 		for key, item := range entries {
-			child, err := copyValue(item, path, depth+1, budget)
+			var old starlark.Value
+			if prior != nil {
+				old, _, _ = prior.Get(key)
+			}
+			child, err := copyValue(item, old, path, depth+1, budget)
 			if err != nil {
 				return nil, err
 			}
@@ -206,16 +194,24 @@ func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *i
 		if slices.Contains(path, value) {
 			return nil, fmt.Errorf("cycle in JSON structure")
 		}
-		return copySequence(v, append(path, value), depth, budget)
+		prior, _ := previous.(*starlark.List)
+		if prior != nil {
+			remaining := *budget
+			if sameArray(v, prior, &remaining) {
+				*budget = remaining
+				return prior, nil
+			}
+		}
+		return copySequence(v, prior, append(path, value), depth, budget)
 	case starlark.Tuple:
-		return copySequence(v, path, depth, budget)
+		return copySequence(v, nil, path, depth, budget)
 	case starlark.Sequence:
 		iter := v.Iterate()
 		defer iter.Done()
 		var items []starlark.Value
 		var item starlark.Value
 		for iter.Next(&item) {
-			child, err := copyValue(item, path, depth+1, budget)
+			child, err := copyValue(item, nil, path, depth+1, budget)
 			if err != nil {
 				return nil, err
 			}
@@ -234,13 +230,17 @@ func copyValue(value starlark.Value, path []starlark.Value, depth int, budget *i
 	return nil, fmt.Errorf("cannot encode %s as JSON", value.Type())
 }
 
-func copySequence(value starlark.Indexable, path []starlark.Value, depth int, budget *int) (*starlark.List, error) {
+func copySequence(value starlark.Indexable, prior *starlark.List, path []starlark.Value, depth int, budget *int) (*starlark.List, error) {
 	if value.Len() > *budget {
 		return nil, fmt.Errorf("JSON structure is too large")
 	}
 	items := make([]starlark.Value, value.Len())
 	for i := range items {
-		item, err := copyValue(value.Index(i), path, depth+1, budget)
+		var old starlark.Value
+		if prior != nil && i < prior.Len() {
+			old = prior.Index(i)
+		}
+		item, err := copyValue(value.Index(i), old, path, depth+1, budget)
 		if err != nil {
 			return nil, err
 		}
@@ -309,12 +309,22 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 		worker.SetLocal(incomeCacheKey, income)
 	}
 	var input starlark.Value = s.state
+	var prior starlark.Value
 	if s.nativeAdapter {
 		worker.SetLocal(nativeResult, true)
 		if s.native != nil && s.state == s.nativeText {
-			// A JSON call decodes fresh scratch state even for a
-			// decision. Only successful transitions publish the copy.
-			input = nativeInput{mutableCopy(s.native)}
+			// Keep the authoritative snapshot immutable. A rules call and a
+			// custom adapter may use any branch as private working memory.
+			scratch := scratchPool.Get().(*snapshotScratch)
+			defer scratch.release()
+			worker.SetLocal(workspaceKey, scratch)
+			if botDecision && s.readBoard {
+				scratch.board, _ = s.native.(*starlark.Dict)
+			}
+			input = nativeInput{scratch.input(s.native, scratch.board)}
+			if commit && op != "start" && s.canonical {
+				prior = s.native
+			}
 		}
 	}
 	out, err := starlark.Call(worker, s.runner, starlark.Tuple{input, starlark.String(op), starlark.String(data)}, nil)
@@ -325,7 +335,7 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 	var next starlark.Value
 	var result string
 	if s.nativeAdapter {
-		normalized, err := copySnapshot(out)
+		normalized, err := snapshotAgainst(out, prior)
 		if err != nil {
 			return "", err
 		}
@@ -357,6 +367,7 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 	if commit {
 		s.state = starlark.String(result)
 		s.native, s.nativeText = next, s.state
+		s.canonical = next != nil
 	}
 	return result, nil
 }
