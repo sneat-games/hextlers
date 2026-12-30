@@ -13,6 +13,28 @@ const incomeCacheKey = "hextlers.public-income"
 type incomeCache [4]struct {
 	seat     int
 	mapFacts *publicIncome
+	source   frozenTiles
+}
+
+// These are references to public, frozen fields only. An extension that
+// supplies mutable arguments must always go through the value comparison.
+type frozenTiles struct {
+	terrain, corners, guilds *starlark.List
+	vertices, robber         int
+}
+
+func (w *snapshotScratch) tileSource(args starlark.Tuple, vertices, robber int) frozenTiles {
+	if w == nil || w.board == nil {
+		return frozenTiles{}
+	}
+	terrain, _ := args[2].(*starlark.List)
+	corners, _ := args[3].(*starlark.List)
+	guilds, _ := args[4].(*starlark.List)
+	if terrain == nil || corners == nil || field(w.board, "terrain") != terrain || field(w.board, "tiles") != corners ||
+		(args[4] != starlark.None && (guilds == nil || field(w.board, "guilds") != guilds)) {
+		return frozenTiles{}
+	}
+	return frozenTiles{terrain, corners, guilds, vertices, robber}
 }
 
 // Cache entries are immutable after construction. A fork copies the cache
@@ -122,28 +144,33 @@ var mapIncome = starlark.NewBuiltin("map_income", func(t *starlark.Thread, _ *st
 		starlark.AsInt(args[5], &robber) != nil {
 		return starlark.None, nil
 	}
-	tiles := readIncomeTiles(args, vertices, robber)
-	if tiles == nil {
-		return starlark.None, nil
-	}
 	cache, ok := t.Local(incomeCacheKey).(*incomeCache)
 	if !ok {
 		cache = new(incomeCache)
 	}
 	slot := &cache[(seat-1)%len(cache)]
-	if slot.seat != seat {
-		slot.seat, slot.mapFacts = seat, nil
+	w, _ := t.Local(workspaceKey).(*snapshotScratch)
+	source := w.tileSource(args, vertices, robber)
+	if slot.seat != seat || source.terrain == nil || source != slot.source {
+		tiles := readIncomeTiles(args, vertices, robber)
+		if tiles == nil {
+			return starlark.None, nil
+		}
+		if slot.seat != seat {
+			slot.mapFacts = nil
+		}
+		slot.seat, slot.source = seat, source
+		slot.mapFacts = updatePublicIncome(slot.mapFacts, vertices, tiles)
 	}
-	slot.mapFacts = updatePublicIncome(slot.mapFacts, vertices, tiles)
 	// Custom bots can mutate their projection. Each call detaches its lists
 	// from the cache and from earlier or later decisions.
-	copy := make([]starlark.Value, vertices)
+	result, rows := w.list(vertices)
 	for v, row := range slot.mapFacts.vertices {
-		entries := make([]starlark.Value, row.Len())
+		detached, entries := w.list(row.Len())
 		for i := range entries {
 			entries[i] = row.Index(i)
 		}
-		copy[v] = starlark.NewList(entries)
+		rows[v] = detached
 	}
-	return starlark.NewList(copy), nil
+	return result, nil
 })

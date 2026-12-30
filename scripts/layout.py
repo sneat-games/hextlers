@@ -91,6 +91,8 @@ match/scout_progress_test.go
 match/scout_simulate.go
 match/session.go
 match/session_test.go
+match/snapshot.go
+match/snapshot_test.go
 match/table.go
 match/table_market.go
 match/table_market_test.go

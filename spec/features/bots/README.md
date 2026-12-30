@@ -29,6 +29,8 @@ Provide a bot only its seat's permitted view and the same discovered legal actio
 
 Run authored and embedded strategies through the same bounded Starlark runtime with any compatible rule selection. Keep the last successful position frozen between operations. Give state-changing operations detached working state and publish it only on success. Preserve canonical replay semantics, including object key order, arrays and numeric types, and the existing JSON contract for saved positions and public responses. The trusted local simulator accepts a strategy file with one or more extensions, with either bank or peer trading.
 
+Reuse unchanged integer arrays at the same place in consecutive committed positions. A decision can read the frozen board directly when its adapter and price hooks only read those fields. Preserve writable scratch for the player view, custom adapters and rule callbacks. Isolate temporary storage per invocation, clear it before reuse, and support larger layouts without truncation. Reuse indexed board rows within a call only while the same rows occupy the same indices. Always check the chosen action against the current rules and resources.
+
 #### REQ: map-projection
 
 The host may reuse public vertex income across decisions for the same seat in a live session. Keep a bounded cache of up to four seat projections in memory. Each projection records the public production contributed by the tiles touching each vertex. Start a new projection for a different seat when its entry is absent. Start and restore with an empty cache. Forks may share immutable entries and publish their replacements independently.
@@ -82,6 +84,8 @@ An outstanding trade does not force the bot to keep trading. On the next eligibl
 ### AC: shared-runtime
 
 **Given** a custom strategy with Farm and Storm Ports, **when** the same seeded game runs through the shared runtime and the JSON reference runner, **then** decisions, committed positions, draws, trades and rule events agree after each action in both trading modes. Full player views expose the same menu, market restrictions and rule statistics. Unsupported or cyclic values fail without changing the last committed position or random stream.
+
+**Given** four trading bots playing Guilds & Knights with seeds 5 through 8, **when** the runtime reuses board data, **then** the ordered decisions match the original transcripts. A promoted knight changes its own site while unchanged rows remain shared. Editing a trade view, replacing a row or advancing a concurrent fork cannot change an earlier position or a sibling game.
 
 ### AC: map-projection
 
