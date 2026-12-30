@@ -40,7 +40,7 @@ func TestRobberOpening(t *testing.T) {
 		t.Fatal("historical Standard artifact changed", got)
 	}
 	previousBundle := PreRobberStandardBundle()
-	if standardBundle(previousBundle) != previousBundle {
+	if standardBundle(providerCatalogue{previousBundle}) != previousBundle {
 		t.Fatal("wrong bridge for previous Standard")
 	}
 	pin, err := previousBundle.Compile()

@@ -248,6 +248,16 @@ func TestCatalogue(t *testing.T) {
 	}
 }
 
+func TestEmbeddedCatalogueSourceParity(t *testing.T) {
+	s, err := Compose(Default + ",standard,farm,iron-world,storm-ports")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.checkSources(os.DirFS(".")); err != nil {
+		t.Fatal("embedded catalogue differs from the checked-out sources", err)
+	}
+}
+
 func TestResolvedModules(t *testing.T) {
 	s := selectPacks(t, extended)
 	source, accepted := s.Program("attack")

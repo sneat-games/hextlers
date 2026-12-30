@@ -27,6 +27,7 @@ type snapshot struct {
 	Terrain, Goods, Levels      [][]int
 	Opening, OpeningSite        int
 	Cost                        map[string][]int
+	Route                       *RouteAward
 }
 
 func run(t *testing.T, s *Session, op, arg string) snapshot {

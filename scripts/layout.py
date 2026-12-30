@@ -64,6 +64,9 @@ match/pre_robber/develop.star
 match/pre_robber/manifest.json
 match/pre_robber/retained.star
 match/pre_robber/standard.star
+match/pre_route.go
+match/pre_route/bridge.star
+match/pre_route/choose.star
 match/progress_opening.go
 match/progress_test.go
 match/quote.go
@@ -77,6 +80,7 @@ match/scout/Choose.lean
 match/scout/choose.star
 match/scout/manifest.json
 match/scout_market_test.go
+match/scout_progress_test.go
 match/scout_simulate.go
 match/session.go
 match/session_test.go
@@ -99,6 +103,8 @@ packs/card_requirements.go
 packs/cards.go
 packs/cards_test.go
 packs/catalog.go
+packs/catalog_native.go
+packs/catalog_wasm.go
 packs/cities-and-knights/Develop.lean
 packs/cities-and-knights/develop.star
 packs/cities-and-knights/manifest.json
@@ -115,6 +121,7 @@ packs/farm/manifest.json
 packs/iron-world/Iron.lean
 packs/iron-world/iron.star
 packs/iron-world/manifest.json
+packs/wasm-sources.lz
 packs/local.go
 packs/local_test.go
 packs/lock.json

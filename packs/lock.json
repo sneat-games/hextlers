@@ -40,23 +40,23 @@
     }
   },
   "scout": {
-    "commit": "458395c04e960f7d6cdf86c75fad12ca62e86480",
+    "commit": "463cd4f4762447667ec36a86bdc430cc5445aba3",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
-      "pack/Choose.lean": "dd16e7398605175e284a4b8d448ec0beb5e0ea813c590746156f96882433e9fb",
-      "pack/choose.star": "a14d4d3107b163660ec479009e10a4acc85a0811d9e66458178a45225b7eea93",
-      "pack/manifest.json": "cf46c9ee87681c131d11cb3c3c461e53967aa131075e8e781f2ba6393706a314",
-      "spec/features/scout/README.md": "f5dd32330ee028e3667993695882338fafd401ab3dc21cf013614babe11ca66f"
+      "pack/Choose.lean": "5748809ae147cf3132b29eaf7e92311518bc0f3439971fa09a6fc03f562177f9",
+      "pack/choose.star": "cff92bd469fcc0874d05d977299d66b64d01540e0b231f1138954c0291ee8d10",
+      "pack/manifest.json": "5a1e3708b7c782fd200c314bafa56f64f7e1d0a054214bd5253caff402c3cfae",
+      "spec/features/scout/README.md": "345175b82e89b1e8b31708d0422888c46fa7d5fdce7a4a7b481e7feccf30c03b"
     }
   },
   "standard": {
-    "commit": "ad3cc2b4ac12450fe2a512124ec562749b85df9c",
+    "commit": "e6ab8f5869f674d26b4d14f3000ebf1b6e61cf79",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
-      "pack/Standard.lean": "d4cc152ba92ce9299ee3630540790fe7147800c98fd4e7833ab0e17dceb75070",
-      "pack/manifest.json": "9eacdbbc83bc9eff43307dbafe5a16133025699f8ffa29f3e92de3c28ddcad34",
-      "pack/standard.star": "5884d707ad3c7d61b5511ef9cfe56fb8736f34247b83c8e4e534960e27e38a0a",
-      "spec/features/local-match/README.md": "d27ebf9f0a42a4f533000cc48998facfd2f782048fa05ce587e084364f32b92a"
+      "pack/Standard.lean": "569ccc6aadf38e1866ad0d58b60d6280b94a20dc96c40f9a1f300b83115d92ca",
+      "pack/manifest.json": "28f5095bc21391d8dfbeeae8b8900da035099be1eb200495934f6e09f330cda2",
+      "pack/standard.star": "9ee11f421d18c0ce8c81ed22cb015c5fb21a616f031c6c6802f44706075a7c76",
+      "spec/features/local-match/README.md": "62f7d72f1fe39883b7ce9b9b3a3c52f9fe53061eab63729169dce9906de77fbf"
     }
   },
   "storm-ports": {
