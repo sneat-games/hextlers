@@ -25,6 +25,18 @@ Every bot makes its decisions in one Starlark script shared across all supported
 
 Provide a bot only its seat's permitted view and the same discovered legal actions as other players. No board mutation, system time, arbitrary network access, hidden opponent state or unrecorded randomness. Pin the script and version for the seat activation. The authority rechecks a proposed action on current state. Record bot choices, including waits, rejected proposals, discarded operations and their consumed random draws, against logical ticks for reproducible replay. Use the audited game RNG for any random choice.
 
+#### REQ: shared-runtime
+
+Run authored and embedded strategies through the same bounded Starlark runtime with any compatible rule selection. Keep the last successful position frozen between operations. Give state-changing operations detached working state and publish it only on success. Preserve canonical replay semantics, including object key order, arrays and numeric types, and the existing JSON contract for saved positions and public responses. The trusted local simulator accepts a strategy file with one or more extensions, with either bank or peer trading.
+
+#### REQ: map-projection
+
+The host may reuse public vertex income across decisions for the same seat in a live session. Keep a bounded cache of up to four seat projections in memory. Each projection records the public production contributed by the tiles touching each vertex. Start a new projection for a different seat when its entry is absent. Start and restore with an empty cache. Forks may share immutable entries and publish their replacements independently.
+
+A road or knight action leaves vertex income reusable while the public tile inputs remain the same. A change to a tile's resource, number, commodity eligibility, robber blockage or corners refreshes the affected vertices when the bot next uses the board. Include both the old and new corners when the tile layout changes. A different number of tiles or vertices rebuilds the projection. Use the original full projection for layouts beyond the cache's supported shape.
+
+Give each decision fresh, detached lists with the same values, types and order as a full projection. Store only public tile facts and vertex income in this cache. Keep it outside committed positions and replay. Publish cache updates after successful decisions.
+
 #### REQ: selection
 
 The host lists available bots. A player chooses a bot and, when supported, its difficulty level. Changing level does not change the script. Hide the level control when the bot declares no difficulty. A bot can independently declare optional strategy parameters such as risk appetite or aggression. A skilled bot can be cautious or aggressive.
@@ -66,6 +78,14 @@ An outstanding trade does not force the bot to keep trading. On the next eligibl
 ### AC: authorship
 
 **Given** a candidate bot, **when** registered for play, **then** require a unique repository, pinned Starlark entry point and controlled capabilities. Refuse a first-party bot missing formal or Specs Core evidence. Permit a community strategy without these optional artefacts subject to the same runtime restrictions. Compare two replays of a fixture and check hidden information stays unavailable.
+
+### AC: shared-runtime
+
+**Given** a custom strategy with Farm and Storm Ports, **when** the same seeded game runs through the shared runtime and the JSON reference runner, **then** decisions, committed positions, draws, trades and rule events agree after each action in both trading modes. Full player views expose the same menu, market restrictions and rule statistics. Unsupported or cyclic values fail without changing the last committed position or random stream.
+
+### AC: map-projection
+
+**Given** a cached map, **when** a road is built, a knight moves, or the robber is placed or moved, **then** the next decision reuses all unchanged vertex incomes and matches a full recomputation. Verify number swaps, terrain, commodity and corner changes, a different seat, oversized layouts, restore and forked sessions. A custom strategy can edit the lists in its projection without changing a later projection.
 
 ## Open Questions
 

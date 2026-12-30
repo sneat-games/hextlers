@@ -4,7 +4,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from extensions import folder, LOCK, ROOT, SOURCES, check, local_path, paths, require_ancestor
+from extensions import (LOCK, ROOT, SOURCES, check, check_wasm_archive, folder,
+                        wasm_sources, local_path, paths, require_ancestor, write_wasm_archive)
 
 
 def reject(fn, *args):
@@ -43,6 +44,17 @@ for name in SOURCES:
                 path.write_text(json.dumps(dict(json.loads(original), id="unknown")))
                 reject(check, name, value, base)
             path.write_bytes(original)
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    for model in wasm_sources(ROOT):
+        relative = Path("packs") / model
+        (base / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, base / relative)
+    write_wasm_archive(base)
+    check_wasm_archive(base)
+    (base / relative).write_text("different bytes")
+    reject(check_wasm_archive, base)
 
 # Simulate a fork-only commit with a real object outside the selected history.
 with tempfile.TemporaryDirectory() as repo:

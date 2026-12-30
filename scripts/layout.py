@@ -30,6 +30,7 @@ go.sum
 lean-toolchain
 licenses/starlark-go.txt
 licenses/x-sys.txt
+match/bot_authority_test.go
 match/card_authority.go
 match/card_context_test.go
 match/card_policy.go
@@ -44,6 +45,8 @@ match/legacy/bridge.star
 match/legacy/choose.star
 match/legacy/develop.star
 match/legacy/standard.star
+match/map_facts.go
+match/map_facts_test.go
 match/market_test.go
 match/pinned.go
 match/pinned_test.go
@@ -63,6 +66,9 @@ match/pre_robber/develop.star
 match/pre_robber/manifest.json
 match/pre_robber/retained.star
 match/pre_robber/standard.star
+match/pre_route.go
+match/pre_route/bridge.star
+match/pre_route/choose.star
 match/progress_opening.go
 match/progress_test.go
 match/quote.go
@@ -70,16 +76,20 @@ match/quote_test.go
 match/robber_opening_test.go
 match/rules.go
 match/rules_test.go
+match/runtime.go
+match/runtime_test.go
 match/scout/Choose.lean
 match/scout/choose.star
 match/scout/manifest.json
 match/scout_market_test.go
+match/scout_progress_test.go
 match/scout_simulate.go
 match/session.go
 match/session_test.go
 match/table.go
 match/table_market.go
 match/table_market_test.go
+match/table_position.go
 match/table_test.go
 match/terrain_test.go
 match/victory_test.go
@@ -95,6 +105,8 @@ packs/card_requirements.go
 packs/cards.go
 packs/cards_test.go
 packs/catalog.go
+packs/catalog_native.go
+packs/catalog_wasm.go
 packs/cities-and-knights/Develop.lean
 packs/cities-and-knights/develop.star
 packs/cities-and-knights/manifest.json
@@ -111,6 +123,7 @@ packs/farm/manifest.json
 packs/iron-world/Iron.lean
 packs/iron-world/iron.star
 packs/iron-world/manifest.json
+packs/wasm-sources.lz
 packs/local.go
 packs/local_test.go
 packs/lock.json

@@ -2,7 +2,6 @@ package packs
 
 import (
 	"crypto/sha256"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -12,9 +11,6 @@ import (
 
 	"github.com/sneat-games/hextlers/engine"
 )
-
-//go:embed */manifest.json */*.star */*.lean
-var catalog embed.FS
 
 const Default = "cities-and-knights,conquestor"
 

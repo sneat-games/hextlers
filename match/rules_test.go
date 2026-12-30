@@ -226,7 +226,7 @@ func TestWithAnswers(t *testing.T) {
 		}
 		// The second game continues with the answers instead of the policy.
 		games[1].session.runner = shared.runner
-		games[1].session.state = starlark.String(strings.ReplaceAll(string(games[1].session.state), `"storm-ports"`, `"shared/storm-ports"`))
+		games[1].session.state = starlark.String(strings.ReplaceAll(games[1].session.CommittedState(), `"storm-ports"`, `"shared/storm-ports"`))
 		for i := 0; games[0].View(0).Won == 0; i++ {
 			for _, game := range games {
 				if err := game.Scout(); err != nil {
@@ -234,7 +234,7 @@ func TestWithAnswers(t *testing.T) {
 				}
 			}
 			// A shared rule keeps its own ID, also when a bundled one has the same.
-			if strings.ReplaceAll(string(games[1].session.state), `"shared/storm-ports"`, `"storm-ports"`) != string(games[0].session.state) {
+			if strings.ReplaceAll(games[1].session.CommittedState(), `"shared/storm-ports"`, `"storm-ports"`) != games[0].session.CommittedState() {
 				t.Fatal("different games after decision", i, "with seed", seed)
 			}
 		}

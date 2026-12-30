@@ -39,7 +39,7 @@ func table(t *testing.T, s *Session) tradeBoard {
 func marketFixture(t *testing.T, s *Session, patch map[string]any) {
 	t.Helper()
 	var data map[string]any
-	if err := json.Unmarshal([]byte(s.state), &data); err != nil {
+	if err := json.Unmarshal([]byte(s.CommittedState()), &data); err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range patch {
@@ -406,10 +406,17 @@ func TestRetainedMarketScout(t *testing.T) {
 }
 
 const scoutProjectionProbe = `
+def observe(board):
+    observed = dict(board)
+    measure = observed.pop("routeLength", None)
+    if measure != None:
+        observed["routeMeasured"] = measure(board["roads"], board["sites"], board["player"])
+    return observed
+
 def choose(menu, level, risk, aggression, pending=False, board=None):
-    return 0 if board == None else board
+    return 0 if board == None else observe(board)
 def trade(view, *args):
-    return view
+    return dict(view, board=observe(view["board"]))
 `
 
 func marketProjectionSession(t *testing.T, ids string) *Session {
@@ -472,12 +479,13 @@ func TestMarketProjection(t *testing.T) {
 	var view struct {
 		scoutFacts
 		Board struct {
-			Player, Stock int
-			Mode          string
-			Opening       bool
-			Income        [][][]any
-			Sites         [][2]int
-			Roads, Edges  [][]int
+			Player, Stock, RouteMeasured int
+			Mode                         string
+			Opening                      bool
+			Income                       [][][]any
+			Sites                        [][2]int
+			Roads, Edges                 [][]int
+			Route                        *RouteAward
 		}
 		Menu     [][]any
 		Partners []int
@@ -504,6 +512,9 @@ func TestMarketProjection(t *testing.T) {
 	if view.Board.Player != 2 || view.Board.Mode != "expansion" || view.Board.Stock != b.Stock[2] || view.Board.Opening ||
 		!reflect.DeepEqual(view.Board.Roads, b.Roads) || !reflect.DeepEqual(view.Board.Edges, b.Edges) || len(view.Board.Sites) != len(b.Sites) {
 		t.Fatal("incorrect public board", view.Board)
+	}
+	if b.Route == nil || !reflect.DeepEqual(view.Board.Route, b.Route) || view.Board.RouteMeasured != b.Route.Lengths[2] {
+		t.Fatal("incorrect route projection or public route evaluator", view.Board.Route, view.Board.RouteMeasured)
 	}
 	for i, site := range view.Board.Sites {
 		if float64(site[0]) != b.Sites[i][0] || float64(site[1]) != b.Sites[i][1] {

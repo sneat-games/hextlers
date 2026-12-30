@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// A provider catalogue supplies source files without an explicit adapter pin.
+type providerCatalogue struct{ catalogue }
+
 func TestPinnedStandard(t *testing.T) {
 	b := EmbeddedStandardBundle()
 	p, err := b.Compile()
@@ -58,7 +61,7 @@ func TestPinnedStandard(t *testing.T) {
 func TestLegacyStandardBundleExact(t *testing.T) {
 	const revision = "legacy-artifact"
 	bundle := LegacyStandardBundle()
-	if standardBundle(bundle) != bundle {
+	if standardBundle(providerCatalogue{bundle}) != bundle {
 		t.Fatal("original provider sources selected a different adapter or Scout")
 	}
 	if got := fmt.Sprintf("%x", bundle.Digest()); got != "3a9c44288d569a60d69a3e411426fed307ef5f5438b2d507125a706f9c39b74a" {
@@ -98,7 +101,7 @@ func TestLegacyStandardBundleExact(t *testing.T) {
 // these digests, computed from the engine as released.
 func TestPreDealtStandardBundleExact(t *testing.T) {
 	bundle := PreDealtStandardBundle()
-	if standardBundle(bundle) != bundle || bundle.Digest() == EmbeddedStandardBundle().Digest() {
+	if standardBundle(providerCatalogue{bundle}) != bundle || bundle.Digest() == EmbeddedStandardBundle().Digest() {
 		t.Fatal("released sources selected a different adapter or Scout")
 	}
 	pin, err := bundle.Compile()
@@ -165,6 +168,46 @@ func TestPreBasketStandardBundleExact(t *testing.T) {
 	run(t, &restored, "step", "1")
 	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(restored.CommittedState()))); got != "2c6fdce997dc0574292dddd54ef53b4de6e249b40e7dbc435b7c910269cb682a" {
 		t.Fatal("pre-basket replay after restore changed", got)
+	}
+}
+
+func TestPreRouteStandardBundleExact(t *testing.T) {
+	const release = "649a6f28ac28fcf8fc89b9b1ceb1d9a47e46f5cf"
+	const profile = `["standard","off","place","robber"]`
+	bundle := PreRouteStandardBundle()
+	if standardBundle(bundle) != bundle {
+		t.Fatal("explicit historical pin lost its adapter or Scout")
+	}
+	pin, err := bundle.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", pin.Digest()); got != "16eeb7fb463091cbba6c7687bd2910e60ffecd559ba374f674a258049415a92a" {
+		t.Fatal("historical bundle changed", got)
+	}
+	if got := fmt.Sprintf("%x", pin.Fingerprint(release, profile)); got != "35cbeb6f4fa0c2fbcb411778917853666e0c064ec0cf0fdf3a773238938b5332" {
+		t.Fatal("historical fingerprint changed", got)
+	}
+	game := pin.Open()
+	run(t, &game, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	for range 12 {
+		run(t, &game, "step", "0")
+	}
+	run(t, &game, "roll", "[2,3]")
+	checkpoint := game.CommittedState()
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(checkpoint))); got != "6d1530ad902b1647d55e8cb59482b08e8ee8f6c79c02472f34018274a258610e" {
+		t.Fatal("historical opening and roll replay changed", got)
+	}
+	restored, err := pin.Restore(checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision := decide(t, &restored, 1); decision != "1" {
+		t.Fatal("historical Scout decision changed", decision)
+	}
+	run(t, &restored, "step", "1")
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(restored.CommittedState()))); got != "2c6fdce997dc0574292dddd54ef53b4de6e249b40e7dbc435b7c910269cb682a" {
+		t.Fatal("historical replay after restore changed", got)
 	}
 }
 

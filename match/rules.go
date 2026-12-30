@@ -29,9 +29,9 @@ type ruleNote struct {
 
 type ruleCount struct{ Turns, Held []int }
 
-// ruleStats adds the labels to the counts of a committed position.
+// RuleStats adds the labels to the counts of a committed position.
 // specscore:implements feature/house-rules#req:record
-func (t *Table) ruleStats() []RuleStat {
+func (t *Table) RuleStats() []RuleStat {
 	var out []RuleStat
 	for _, rule := range t.rules {
 		for _, moment := range slices.Sorted(maps.Keys(rule.Records)) {
