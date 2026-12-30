@@ -19,6 +19,7 @@ import (
 var bot string
 
 type Session struct {
+	income         incomeCache
 	runner         starlark.Callable
 	state          starlark.String
 	native         starlark.Value
@@ -139,7 +140,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	globals := starlark.StringDict{"json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
-		"progress_pips": starlark.None, "route_length": starlark.None,
+		"progress_pips": starlark.None, "route_length": starlark.None, "map_income": mapIncome,
 		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest)}
 	// Policy and economic effects always come from the same resolved module.
 	var extras starlark.Tuple
@@ -402,7 +403,7 @@ def scout_progress(s, seat):
                   "barbarians":s.get("barbarians",0), "cards":s.get("cards",[])[:]})
     return facts
 
-def scout_board(s, seat):
+def scout_income(s):
     income = [[] for _ in s["sites"]]
     robber = s.get("robber",-1)
     for i, (kind, roll) in enumerate(s["terrain"]):
@@ -410,6 +411,13 @@ def scout_board(s, seat):
             guild = "guilds" in s and s["guilds"][i] >= 0
             for v in s["tiles"][i]:
                 income[v].append((kind, roll, guild))
+    return income
+
+def scout_board(s, seat):
+    guilds = s.get("guilds")
+    income = map_income(seat, len(s["sites"]), s["terrain"], s.get("tiles"), guilds, s.get("robber",-1)) if guilds != None or "guilds" not in s else None
+    if income == None:
+        income = scout_income(s)
     metropolis = (s["mode"] == "expansion" and "cityRules" in s and
                   max(s["levels"][seat]) >= s["cityRules"]["unlock"] and ask("develop","city","metropolis","own"))
     board = {"player":seat, "mode":s["mode"], "sites":[(owner,base) for owner,base,_ in s["sites"]],
