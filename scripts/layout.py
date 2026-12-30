@@ -66,6 +66,11 @@ match/pre_robber/develop.star
 match/pre_robber/manifest.json
 match/pre_robber/retained.star
 match/pre_robber/standard.star
+match/pre_development.go
+match/pre_development/standard.star
+match/pre_development/choose.star
+match/pre_development/bridge.star
+match/development_test.go
 match/pre_route.go
 match/pre_route/bridge.star
 match/pre_route/choose.star

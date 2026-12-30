@@ -40,23 +40,23 @@
     }
   },
   "scout": {
-    "commit": "463cd4f4762447667ec36a86bdc430cc5445aba3",
+    "commit": "67f3242621ee9f99f99dd5397f4de057f3bf875d",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
-      "pack/Choose.lean": "5748809ae147cf3132b29eaf7e92311518bc0f3439971fa09a6fc03f562177f9",
-      "pack/choose.star": "cff92bd469fcc0874d05d977299d66b64d01540e0b231f1138954c0291ee8d10",
-      "pack/manifest.json": "5a1e3708b7c782fd200c314bafa56f64f7e1d0a054214bd5253caff402c3cfae",
-      "spec/features/scout/README.md": "345175b82e89b1e8b31708d0422888c46fa7d5fdce7a4a7b481e7feccf30c03b"
+      "pack/Choose.lean": "6973f70a4ab4edf1101d9180e3c7e63904f8b38efd4d88168d5883088f4f4747",
+      "pack/choose.star": "73ea6e56cc50e45528589253805e047fdba0d1e7026c90489d46b7b1ec03e4b2",
+      "pack/manifest.json": "691060dc5d8ebcdbb3f1648d669eb14ef2a98014f7d877ba073196d681fd3a8b",
+      "spec/features/scout/README.md": "37cff7bb8041daab03f618483ef308a8bb825ab2a5c0fbb769cf856e6ea5305a"
     }
   },
   "standard": {
-    "commit": "e6ab8f5869f674d26b4d14f3000ebf1b6e61cf79",
+    "commit": "0aa3a1981c0b77e1670fdd3201d59149ccbc3034",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
       "pack/Standard.lean": "569ccc6aadf38e1866ad0d58b60d6280b94a20dc96c40f9a1f300b83115d92ca",
-      "pack/manifest.json": "28f5095bc21391d8dfbeeae8b8900da035099be1eb200495934f6e09f330cda2",
-      "pack/standard.star": "9ee11f421d18c0ce8c81ed22cb015c5fb21a616f031c6c6802f44706075a7c76",
-      "spec/features/local-match/README.md": "62f7d72f1fe39883b7ce9b9b3a3c52f9fe53061eab63729169dce9906de77fbf"
+      "pack/manifest.json": "e79a623a929fddddba04055bdbcc42639aca8d1b4be736ffca8c1a8136c6f15c",
+      "pack/standard.star": "64b1397dca15b1b18d67c208e6b8e93eb636b810e8a68b6730d8b37847662d67",
+      "spec/features/local-match/README.md": "e73e27de118e4fac5d792d779fe748e11e7957b25ee5f9a4cfc0c71a341a4d75"
     }
   },
   "storm-ports": {

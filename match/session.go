@@ -27,6 +27,7 @@ type Session struct {
 	nativeAdapter  bool
 	progress       bool
 	robber         bool
+	development    bool
 	progressSource [2]string
 	progressDecks  [3][]int
 }
@@ -38,6 +39,9 @@ func (s Session) SupportsProgress() bool { return s.progress }
 // SupportsRobber reports whether the selected Standard pack accepts the
 // placed robber profile. It does not enable progress cards.
 func (s Session) SupportsRobber() bool { return s.robber }
+
+// SupportsDevelopment reports whether Standard can open a private development deck.
+func (s Session) SupportsDevelopment() bool { return s.development }
 
 // ProgressSource identifies the selected development source and its manifest.
 // Clients may use these immutable digests to select matching help text.
@@ -178,7 +182,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		return nil, err
 	}
 	globals["rules"] = rules
-	var progressTurns, robberTurns bool
+	var progressTurns, robberTurns, developmentTurns bool
 	var progress *starlark.Function
 	var cardTargets *starlark.Function
 	var progressPips *starlark.Function
@@ -209,6 +213,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		}
 		if mod.name == "standard" {
 			_, robberTurns = code["robber_step"].(*starlark.Function)
+			_, developmentTurns = code["development_start"].(*starlark.Function)
 			_, turnHook := code["progress_step"].(*starlark.Function)
 			progressTurns = exposeActionPrice(globals, code) && turnHook
 			if route, _ := code["route_length"].(*starlark.Function); positionalHook(route, 3) {
@@ -258,6 +263,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		return nil, fmt.Errorf("missing callable adapter.invoke")
 	}
 	session := &Session{runner: invoke, nativeAdapter: native, robber: globals["robber_enabled"] == starlark.True && adapter["robber_profile"] == starlark.True, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
+	session.development = session.robber && developmentTurns && strategy == bot && adapterScript == bridge
 	if session.progress {
 		catalog, err := session.Run("progress-catalog", "null")
 		if err != nil || !policy.MatchesCatalog(catalog) {
@@ -452,7 +458,7 @@ def decide(s, arg, bank_only=False):
     p, who = s["p"], arg[3]
     if type(who) != "int" or who <= 0 or who >= len(s["score"]) or not s["score"][who]:
         fail("bad bot seat")
-    if s.get("progressPhase") or ("progressActor" in s and s.get("before",False)):
+    if s.get("progressPhase") or (("progressActor" in s or "development" in s) and s.get("before",False)):
         if who != p:
             fail("not awaiting this seat")
         return choose_menu(s,arg[:3])
@@ -516,7 +522,7 @@ def invoke(raw, op, data):
     if op == "start":
         if type(arg) != "list" or len(arg) not in [2,3,4,5,6,7] or (arg[1] == "on") != combat:
             fail("bad profile")
-        if len(arg) == 7 and arg[6] == "robber":
+        if len(arg) == 7 and (arg[6] == "robber" or type(arg[6]) == "dict"):
             if not robber_profile or arg[0] != "standard":
                 fail("robber requires compatible Standard rules")
         elif len(arg) == 7 and not progress_enabled:
@@ -533,7 +539,7 @@ def invoke(raw, op, data):
         # Preview only current, legal farm offers. Reuse the same provider
         # selection as apply, without changing the order or its arguments.
         updated["farmOffers"] = {str(m[1]): ext["first_city"](updated, m[1], updated["p"]) for m in updated["menu"] if m[0] == "farm"}
-    if op == "start" and len(arg) == 7 and arg[6] != "robber":
+    if op == "start" and len(arg) == 7 and arg[0] == "expansion":
         number_tiles(updated)
     return json.encode(updated)
 ` + quoteBridge
