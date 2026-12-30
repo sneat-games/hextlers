@@ -21,6 +21,9 @@ var bot string
 type Session struct {
 	runner         starlark.Callable
 	state          starlark.String
+	native         starlark.Value
+	nativeText     starlark.String
+	nativeAdapter  bool
 	progress       bool
 	robber         bool
 	progressSource [2]string
@@ -121,15 +124,15 @@ type catalogue interface {
 
 // specscore:implements feature/free-play#req:defense
 func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
-	return bindWithJSON(sel, strategy, adapterScript, sj.Module)
+	return bindAdapter(sel, strategy, adapterScript, true)
 }
 
-func bindWithJSON(sel catalogue, strategy, adapterScript string, jsonModule starlark.Value) (*Session, error) {
+func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool) (*Session, error) {
 	std, _ := sel.Program("standard")
 	dev, devOK := sel.Program("develop")
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
-	globals := starlark.StringDict{"json": jsonModule, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
+	globals := starlark.StringDict{"json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None}
@@ -228,15 +231,24 @@ func bindWithJSON(sel catalogue, strategy, adapterScript string, jsonModule star
 		}
 	}
 	globals["robber_enabled"] = starlark.Bool(robberTurns && supportsProgressScout(globals["choose"]))
-	adapter, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread(100000), "adapter", adapterScript, globals)
+	file, program, err := starlark.SourceProgramOptions(&syntax.FileOptions{}, "adapter", adapterScript, globals.Has)
 	if err != nil {
 		return nil, err
 	}
+	native := allowNative && acceptsNativeState(file)
+	if native {
+		globals["json"] = nativeJSON
+	}
+	adapter, err := program.Init(thread(100000), globals)
+	if err != nil {
+		return nil, err
+	}
+	adapter.Freeze()
 	invoke, ok := adapter["invoke"].(starlark.Callable)
 	if !ok {
 		return nil, fmt.Errorf("missing callable adapter.invoke")
 	}
-	session := &Session{runner: invoke, robber: globals["robber_enabled"] == starlark.True && adapter["robber_profile"] == starlark.True, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
+	session := &Session{runner: invoke, nativeAdapter: native, robber: globals["robber_enabled"] == starlark.True && adapter["robber_profile"] == starlark.True, state: "null", progress: policy != nil && adapter["progress_enabled"] == starlark.True}
 	if session.progress {
 		catalog, err := session.Run("progress-catalog", "null")
 		if err != nil || !policy.MatchesCatalog(catalog) {
@@ -459,36 +471,6 @@ const (
 	decisionSteps   = 100000
 	transitionSteps = 2000000
 )
-
-func (s *Session) Run(op, data string) (string, error) {
-	maxArgBytes := 128
-	if op == "start" && s.progress {
-		maxArgBytes = maxStartBytes
-	}
-	if len(data) > maxArgBytes {
-		return "", fmt.Errorf("oversize argument")
-	}
-	limit := uint64(transitionSteps)
-	readonly := op == "bot" || op == "decide" || op == "bankbot" || op == "progress-catalog" || op == "progress-number-tiles"
-	if readonly {
-		limit = decisionSteps
-	}
-	out, err := starlark.Call(thread(limit), s.runner, starlark.Tuple{s.state, starlark.String(op), starlark.String(data)}, nil)
-	if err != nil {
-		return "", err
-	}
-	result, ok := out.(starlark.String)
-	if !ok {
-		return "", fmt.Errorf("adapter.invoke did not return JSON text")
-	}
-	if op == "start" && s.progress && !s.matchesProgressOpening(data, string(result)) {
-		return "", fmt.Errorf("progress opening stacks do not match the committed permutations")
-	}
-	if !readonly && op != "quote" {
-		s.state = result
-	}
-	return string(result), nil
-}
 
 // ProgressNumberTiles asks the pinned provider which number tiles may move
 // from this opening. Restore compares the other positions as immutable.

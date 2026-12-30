@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -25,7 +26,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	seats := f.Int("seats", 2, "total seats (2–4)")
 	mode := f.String("mode", "standard", "standard or expansion")
 	goal := f.Int("goal", 0, "points to win (4–30, zero for preset)")
-	var address string
+	var address, botPath string
 	var dirs []string
 	var seed uint64
 	var humans, limit int
@@ -39,7 +40,8 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		usage := "extension folder, repeat for several"
 		if command == "simulate" {
 			usage += " (trusted only, executes Lean)"
-			f.BoolVar(&peerTrades, "peer-trades", false, "let Scouts offer and respond to peer trades")
+			f.BoolVar(&peerTrades, "peer-trades", false, "let bots offer and respond to peer trades")
+			f.StringVar(&botPath, "bot", "", "trusted local Starlark strategy file")
 		}
 		f.Func("extension", usage, func(dir string) error {
 			dirs = append(dirs, dir)
@@ -91,59 +93,56 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		// Rules counts what each house rule did, with one number for each seat.
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
-	if peerTrades && len(dirs) == 0 {
-		game, err := match.SimulateScouts(*mode, *seats, *goal, limit, entropy)
-		if err != nil {
-			return err
+	var table *match.Table
+	if botPath == "" {
+		table, err = match.OpenTable(selection, *mode, *seats, *goal, entropy)
+	} else {
+		strategy, readErr := os.ReadFile(botPath)
+		if readErr != nil {
+			return readErr
 		}
-		result.Decisions, result.Winner, result.Score = game.Decisions, game.Winner, game.Score
-		result.PeerOffers = &game.PeerOffers
-		return json.NewEncoder(out).Encode(result)
+		table, err = match.OpenTableWithBot(selection, *mode, *seats, *goal, entropy, string(strategy))
 	}
-	table, err := match.OpenTable(selection, *mode, *seats, *goal, entropy)
 	if err != nil {
 		return err
 	}
 	if command == "serve" {
 		return serve(ctx, address, newRoom(table, humans), out)
 	}
-	if peerTrades {
-		result.PeerOffers = new(int)
+	if command == "simulate" {
+		game, err := table.Simulate(limit, peerTrades)
+		if err != nil {
+			return err
+		}
+		result.Decisions, result.Winner, result.Score = game.Decisions, game.Winner, game.Score
+		result.Rules = table.RuleStats()
+		if peerTrades {
+			result.PeerOffers = &game.PeerOffers
+		}
+		return json.NewEncoder(out).Encode(result)
 	}
 	scanner := bufio.NewScanner(in)
 	told := 0
 	for result.Decisions < limit && table.View(0).Won == 0 {
-		if command == "play" || peerTrades {
-			seat := table.Awaiting(1)
-			if seat == 0 {
-				seat = table.View(0).P
-			}
-			if command == "play" && seat == 1 {
-				err = prompt(table, scanner, out)
-			} else {
-				err = table.ScoutTrade(seat)
-			}
+		seat := table.Awaiting(1)
+		if seat == 0 {
+			seat = table.View(0).P
+		}
+		if seat == 1 {
+			err = prompt(table, scanner, out)
 		} else {
-			err = table.Scout()
+			err = table.ScoutTrade(seat)
 		}
 		if err != nil {
 			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
 		}
 		result.Decisions++
-		if peerTrades {
-			offer := table.View(table.View(0).P).Market.Offer
-			if offer != nil && len(offer.Replies) == 0 {
-				(*result.PeerOffers)++
-			}
-		}
 		// One decision can carry the game through several bots' rolls.
-		if command == "play" {
-			events := table.RuleEvents()
-			for _, event := range events[told:] {
-				_, _ = fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
-			}
-			told = len(events)
+		events := table.RuleEvents()
+		for _, event := range events[told:] {
+			_, _ = fmt.Fprintf(out, "Turn %d · seat %d · %s · %s\n", event.Turn, event.Seat, event.Text, title(event.Rule))
 		}
+		told = len(events)
 	}
 	v := table.View(0)
 	result.Winner, result.Score, result.Rules = v.Won, v.Score, v.Rules

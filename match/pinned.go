@@ -69,7 +69,7 @@ func (b StandardBundle) CardPolicyManifest(action string) string {
 }
 
 // PinnedStandard holds immutable compiled functions shared across copies
-// of the runner. Every game owns its own committed JSON value.
+// of the runner. Every game owns its own committed state.
 type PinnedStandard struct {
 	root   Session
 	bundle StandardBundle
@@ -137,7 +137,14 @@ func (p PinnedStandard) Restore(raw string) (Session, error) {
 	}
 	s := p.root
 	s.state = starlark.String(raw)
+	if s.nativeAdapter {
+		value, err := decodeValue(s.state)
+		if err != nil {
+			return Session{}, fmt.Errorf("invalid committed rule state: %w", err)
+		}
+		// Use the original key order until the next successful commit.
+		value.Freeze()
+		s.native, s.nativeText = value, s.state
+	}
 	return s, nil
 }
-
-func (s Session) CommittedState() string { return string(s.state) }

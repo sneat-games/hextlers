@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	"github.com/sneat-games/hextlers/packs"
-	sj "go.starlark.net/lib/json"
 	"go.starlark.net/starlark"
 )
 
@@ -22,7 +21,6 @@ type Table struct {
 	log     []Exchange
 	rules   []packs.HouseRule
 	events  []RuleEvent
-	native  *starlark.Dict
 }
 
 // Board is an allowlist of public fields. Seat arrays have a zero sentinel.
@@ -40,7 +38,17 @@ type Board struct {
 	Score, Dice, Stock, Cards, Farms, Walls, Guilds []int
 	Terrain, Coords, Tiles, Edges, Roads, Levels    [][]int
 	Sites                                           []json.RawMessage
+	Route                                           *RouteAward `json:",omitempty"`
 	Clock                                           struct{ Pre, Turn, Bonus int }
+}
+
+// RouteAward records the Longest Route holder and one length per seat.
+// Lengths[0] is zero and Holder is zero if no seat holds the award.
+type RouteAward struct {
+	Holder  int   `json:"holder"`
+	Lengths []int `json:"lengths"`
+	Minimum int   `json:"minimum"`
+	Points  int   `json:"points"`
 }
 
 // SeatView adds only that seat's hand and actionable choices to the board.
@@ -69,13 +77,25 @@ type position struct {
 	Progress       struct{ Hands [][]string }
 	RuleEvents     []ruleNote
 	RuleStats      map[string]map[string]ruleCount
+	nativeMenu     *starlark.List
+	nativeSites    *starlark.List
+}
+
+func (p *position) menuLen() int {
+	if p.nativeMenu != nil {
+		return p.nativeMenu.Len()
+	}
+	return len(p.Menu)
 }
 
 // View returns a read-only snapshot for an authenticated seat. Seat zero
 // and out-of-range seats receive only the public board.
 func (t *Table) View(seat int) SeatView {
 	p := &t.pos
-	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log, Rules: t.ruleStats(), Events: t.events[max(0, len(t.events)-16):]}
+	v := SeatView{Board: p.Board, Market: p.marketFor(seat), Trades: t.log, Rules: t.RuleStats(), Events: t.events[max(0, len(t.events)-16):]}
+	if p.nativeSites != nil {
+		v.Sites = rawList(p.nativeSites)
+	}
 	if seat > 0 && seat < len(p.Bank) {
 		v.Seat = seat
 		v.Hand = p.Bank[seat]
@@ -87,6 +107,9 @@ func (t *Table) View(seat int) SeatView {
 		}
 		if seat == p.P && p.Won == 0 {
 			v.Menu, v.Discard = p.Menu, p.Discard
+			if p.nativeMenu != nil {
+				v.Menu = rawList(p.nativeMenu)
+			}
 		}
 	}
 	return v
@@ -95,38 +118,43 @@ func (t *Table) View(seat int) SeatView {
 // OpenTable starts the selected trusted rules from a seed. Use a fresh
 // private seed for a live game and a fixed one for repeatable simulations.
 func OpenTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte) (*Table, error) {
-	return openTable(sel, mode, seats, goal, seed, false)
+	return OpenTableWithBot(sel, mode, seats, goal, seed, bot)
 }
 
-func openTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, native bool) (*Table, error) {
-	codec := sj.Module
-	if native {
-		codec = scoutJSON
-	}
-	s, err := bindWithJSON(sel, bot, bridge, codec)
+// OpenTableWithBot uses a trusted Starlark strategy for every automated seat.
+// The strategy supplies choose and trade, with the same inputs as Scout.
+func OpenTableWithBot(sel packs.Selection, mode string, seats, goal int, seed [32]byte, strategy string) (*Table, error) {
+	s, err := bind(sel, strategy, bridge)
 	if err != nil {
 		return nil, err
 	}
-	t := &Table{session: *s, random: *rand.NewChaCha8(seed), rules: sel.HouseRules()}
+	return startTable(sel, mode, seats, goal, seed, *s)
+}
+
+func startTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, session Session) (*Table, error) {
+	t := &Table{session: session, random: *rand.NewChaCha8(seed), rules: sel.HouseRules()}
 	combat := "off"
 	if sel.Module("conquestor/attack.star") != "" {
 		combat = "on"
 	}
 	rng := rand.New(&t.random)
-	var profile any = "robber"
+	args := []any{mode, combat, seats, "place", map[string]int{"untilWon": goal}}
 	if mode == "expansion" {
-		profile = [][]int{rng.Perm(18), rng.Perm(18), rng.Perm(18)}
+		profile := [][]int{rng.Perm(18), rng.Perm(18), rng.Perm(18)}
+		args = append(args, []any{"random", rng.IntN(19), -1}, profile)
+	} else {
+		args = append(args, []any{"random", rng.IntN(19), -1})
+		if mode == "standard" && session.SupportsRobber() {
+			args = append(args, "robber")
+		}
 	}
-	data, _ := json.Marshal([]any{mode, combat, seats, "place", map[string]int{"untilWon": goal}, []any{"random", rng.IntN(19), -1}, profile})
+	data, _ := json.Marshal(args)
 	text, err := t.session.StartLive(string(data))
 	if err != nil {
 		return nil, err
 	}
-	if native {
-		// StartLive has already returned validated JSON from the bundled runner.
-		value, _ := starlark.Call(thread(transitionSteps), sj.Module.Members["decode"], starlark.Tuple{starlark.String(text)}, nil)
-		t.native = value.(*starlark.Dict)
-		t.native.Freeze()
+	if t.session.nativeAdapter {
+		return t, t.readNative()
 	}
 	return t, t.read(text)
 }
@@ -136,7 +164,11 @@ func (t *Table) read(text string) error {
 	if err := json.Unmarshal([]byte(text), &p); err != nil {
 		return err
 	}
-	missingMenu := len(p.Menu) == 0 && (p.Opening > 0 || p.Before || p.Die > 0)
+	return t.setPosition(p)
+}
+
+func (t *Table) setPosition(p position) error {
+	missingMenu := p.menuLen() == 0 && (p.Opening > 0 || p.Before || p.Die > 0)
 	if p.P <= 0 || p.P >= len(p.Bank) || p.Won == 0 && missingMenu {
 		return errors.New("invalid match position")
 	}
@@ -161,7 +193,7 @@ func (t *Table) read(text string) error {
 
 // Step submits one menu index. A failure leaves both game and RNG intact.
 func (t *Table) Step(index int) error {
-	if index < 0 || index >= len(t.pos.Menu) || t.pos.Won != 0 {
+	if index < 0 || index >= t.pos.menuLen() || t.pos.Won != 0 {
 		return errors.New("choose a current menu index")
 	}
 	return t.apply("step", strconv.Itoa(index))
@@ -189,8 +221,15 @@ func (t *Table) scout(policy string, seat int) error {
 	if err != nil {
 		return err
 	}
+	active := seat == t.pos.P
 	if len(move) > 0 && move[0] == '[' {
+		if !t.pos.marketOpen() || !allowsBotTrade(move, seat, active, policy == "decide") {
+			return errTrade
+		}
 		return t.apply("market", move)
+	}
+	if !active {
+		return errTrade
 	}
 	index, err := strconv.Atoi(move)
 	if err != nil {
@@ -204,14 +243,7 @@ func (t *Table) scoutDecision(policy string, seat int) (string, error) {
 	if t.pos.Opening == 0 {
 		op, args = policy, fmt.Sprintf("[2,2,2,%d]", seat)
 	}
-	if t.native == nil {
-		return t.session.Run(op, args)
-	}
-	move, err := starlark.Call(thread(decisionSteps), t.session.runner, starlark.Tuple{t.native, starlark.String(op), starlark.String(args)}, nil)
-	if err != nil {
-		return "", err
-	}
-	return string(move.(starlark.String)), nil
+	return t.session.Run(op, args)
 }
 
 func (t *Table) apply(op, data string) error {
@@ -236,7 +268,7 @@ func (t *Table) apply(op, data string) error {
 			}
 			wire, _ := json.Marshal([]any{0, samples})
 			op, data = "step", string(wire)
-		case p.Won == 0 && len(p.Menu) == 0:
+		case p.Won == 0 && p.menuLen() == 0:
 			dice := []int{1 + rng.IntN(6), 1 + rng.IntN(6)}
 			if p.Mode == "expansion" {
 				dice = append(dice, 1+rng.IntN(6))
@@ -245,7 +277,9 @@ func (t *Table) apply(op, data string) error {
 			op, data = "roll", string(wire)
 		default:
 			if market {
-				next.record(t.pos, command)
+				if err := next.record(t.pos, command); err != nil {
+					return err
+				}
 			}
 			*t = next
 			return nil
@@ -255,12 +289,12 @@ func (t *Table) apply(op, data string) error {
 }
 
 func (t *Table) applyRule(op, data string) error {
-	if t.native != nil {
-		return t.applyNative(op, data)
-	}
-	text, err := t.session.Run(op, data)
+	text, err := t.session.run(op, data, false)
 	if err != nil {
 		return err
+	}
+	if t.session.nativeAdapter {
+		return t.readNative()
 	}
 	return t.read(text)
 }

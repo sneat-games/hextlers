@@ -19,7 +19,17 @@ Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knig
 go test ./match -run '^$' -bench '^BenchmarkFourScoutGames$' -benchtime=5x
 ```
 
-The simulation runs each available Scout decision immediately. It visits unanswered invitees before the active seat can resolve their offer. With `-peer-trades`, the result includes `PeerOffers`. Plain `simulate` uses bank trades. With the bundled rules, the peer-trading simulation keeps committed positions in the Starlark runtime between actions. Extension simulations use the regular match runner. The benchmark measures one complete four-Scout game per iteration and reports actions and published offers per game. Reuse the same seed, game settings and pinned rules to reproduce a game.
+The simulation runs each available bot decision immediately. It visits unanswered invitees before the active seat can resolve their offer. With `-peer-trades`, the result includes `PeerOffers`. Plain `simulate` uses bank trades. Both modes use the same Starlark runtime as play and serve, including with a custom bot and extensions. The runtime keeps the committed position in memory between decisions. Reuse the same seed, game settings, bot source and pinned rules to reproduce a game.
+
+### Run a local bot
+
+```sh
+./hextler simulate -bot ./my-bot.star -peer-trades -extension packs/storm-ports -extension packs/farm -seed 7
+```
+
+Use a trusted Starlark source file. Each bot provides `choose(menu, level, risk, aggression, pending=False, board=None)` and `trade(view, level, risk, aggression)`. `choose` returns an index into the legal menu. `trade` returns a [market command](../spec/features/local-match/README.md#req-market), or `None` for an active seat to choose from the ordinary menu when no offer is pending. An invited bot can reply or pass. See [Scout's strategy](../match/scout/choose.star) for the visible facts and command format.
+
+A four-argument `choose` can play the compatible Standard profile. For the robber and Guilds & Knights progress profiles, the strategy must also handle their response menus. Go callers can combine a local bot and a rule selection using `match.OpenTableWithBot`.
 
 ## Play with your own rule
 
