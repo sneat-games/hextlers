@@ -1,10 +1,10 @@
 {
   "cities-and-knights": {
-    "commit": "2266771884e710385200e6673d294192a65d852a",
+    "commit": "34b50795e29015ebedb5582da6310d71723365d0",
     "repository": "sneat-games/hextlers-ext-cities-and-knights",
     "sha256": {
       "pack/Develop.lean": "a6eedafab617b5dbd110517b463009bcc0db7e657dbcae7fcc53db50fe38d8dc",
-      "pack/develop.star": "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b",
+      "pack/develop.star": "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f",
       "pack/manifest.json": "725338cb19e61555ebbaf6a72a61d7a601ee7bf6edc77433e1cf46f8d644baee",
       "spec/features/cities-and-knights/README.md": "002ff1e5bdbd9097d3187f3c820ad63123f907bf6e6431deae68421d5de90b46"
     }
@@ -40,22 +40,22 @@
     }
   },
   "scout": {
-    "commit": "67f3242621ee9f99f99dd5397f4de057f3bf875d",
+    "commit": "882aca8df45366dec9ae4fd03d826a80db32bc76",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
       "pack/Choose.lean": "6973f70a4ab4edf1101d9180e3c7e63904f8b38efd4d88168d5883088f4f4747",
-      "pack/choose.star": "73ea6e56cc50e45528589253805e047fdba0d1e7026c90489d46b7b1ec03e4b2",
+      "pack/choose.star": "79be6fc5c392239b675daab5b20a1d8d409442ffb696f0e4304a480763366b9d",
       "pack/manifest.json": "691060dc5d8ebcdbb3f1648d669eb14ef2a98014f7d877ba073196d681fd3a8b",
       "spec/features/scout/README.md": "37cff7bb8041daab03f618483ef308a8bb825ab2a5c0fbb769cf856e6ea5305a"
     }
   },
   "standard": {
-    "commit": "0aa3a1981c0b77e1670fdd3201d59149ccbc3034",
+    "commit": "067976ad7cd489d7a2069d76a87087c723b3f5b5",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
       "pack/Standard.lean": "569ccc6aadf38e1866ad0d58b60d6280b94a20dc96c40f9a1f300b83115d92ca",
       "pack/manifest.json": "e79a623a929fddddba04055bdbcc42639aca8d1b4be736ffca8c1a8136c6f15c",
-      "pack/standard.star": "64b1397dca15b1b18d67c208e6b8e93eb636b810e8a68b6730d8b37847662d67",
+      "pack/standard.star": "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9",
       "spec/features/local-match/README.md": "e73e27de118e4fac5d792d779fe748e11e7957b25ee5f9a4cfc0c71a341a4d75"
     }
   },

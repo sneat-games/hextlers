@@ -8,6 +8,7 @@ import (
 
 	"github.com/sneat-games/hextlers/packs"
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 )
 
 // These are the decision transcripts of the four profiled games at 6502dd41.
@@ -189,6 +190,9 @@ def trade(view, level, risk, aggression):
     view["market"]["used"].pop()
     action = base_trade(view, level, risk, aggression)
     view["board"]["edges"][0].append(99)
+    view["board"]["roads"][0].append(99)
+    view["board"]["edges"].append([42, 43])
+    view["board"]["roads"].append([42, 43, 1])
     return action
 `
 	table, err := OpenTableWithBot(selection, "expansion", 4, 13, [32]byte{5}, custom)
@@ -313,5 +317,58 @@ func BenchmarkGuildsDecision(b *testing.B) {
 		if err != nil || got != want {
 			b.Fatal(got, err)
 		}
+	}
+}
+
+// Compare the policy helpers with the pinned release as well as an explicit
+// expected result. The order of the action list determines the recorded move.
+// specscore:verifies feature/bots#ac:shared-runtime
+func TestBuildSitesAndMenuAcrossRevisions(t *testing.T) {
+	for name, b := range map[string]StandardBundle{"previous": PreAllocationStandardBundle(), "current": EmbeddedStandardBundle()} {
+		t.Run(name, func(t *testing.T) {
+			const sites = `
+def check():
+    # Visit 1-2 first. An in-place union would leak seat 2 through 1 to 0.
+    board = {"player":1,"sites":[[0,0]]*4,"edges":[[1,2],[0,1],[2,3]],
+             "roads":[[0,1,1],[2,3,2]],"routeCache":{}}
+    first = _build_sites(board)
+    if first[0] != [0,1] or first[2] != {0:{},1:{2:True}}:
+        fail("rival propagated beyond one edge",first)
+    cached = _build_sites(board)
+    board["routeCache"] = {}
+    if cached != _build_sites(board):
+        fail("cached and fresh build sites differ")
+check()
+`
+			const menu = `
+def allow(*args):
+    return True
+def check():
+    s = {"p":1, "sites":[[1,1,[]],[1,0,[[9,2],[3,1]]],[0,0,[]],[0,0,[]],[0,0,[]]],
+         "edges":[[0,1],[1,2],[1,3],[2,4]],"roads":[[1,2,1]],"stock":[0,1],"combat":"off"}
+    expected = [["wait"],["city",0],["recruit",0],["promote",1,9],["promote",1,3],
+                ["settle",2],["recruit",2],["road",0,1],["road",1,3],["road",2,4]]
+    got = candidates(s,allow,None)
+    if got != expected:
+        fail("changed move order", got)
+    # Only our unit at 1 connects these roads. It is the second endpoint
+    # of one edge and the first endpoint of the other.
+    s.update(sites=[[0,0,[]],[1,0,[[9,1]]],[0,0,[]]], edges=[[0,1],[1,2]], roads=[])
+    if candidates(s,allow,None) != [["wait"],["promote",1,9],["road",0,1],["road",1,2]]:
+        fail("missing connection through an owned site")
+check()
+`
+			for _, test := range []struct{ name, source, fixture string }{
+				{"bot", b.Scout, sites}, {"standard", b.Standard, menu},
+			} {
+				program, err := loadMatchModule(test.name, test.source, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := starlark.ExecFileOptions(&syntax.FileOptions{}, thread(decisionSteps), "probe.star", test.fixture, program); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 }
