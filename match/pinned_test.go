@@ -1,6 +1,7 @@
 package match
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 	"testing"
@@ -117,6 +118,54 @@ func TestPreDealtStandardBundleExact(t *testing.T) {
 		t.Fatal(err)
 	}
 	run(t, &restored, "step", "0")
+}
+
+func TestPreBasketStandardBundleExact(t *testing.T) {
+	const release = "d6997493dfe661e0de075e9a7df3099394236bcd"
+	const profile = `["standard","off","place","robber"]`
+	bundle := PreBasketStandardBundle()
+	if standardBundle(bundle) != bundle {
+		t.Fatal("explicit historical pin lost its bridge or Scout")
+	}
+	if current := EmbeddedStandardBundle(); current.Bridge != bridge || current.Scout != bot || current.Digest() == bundle.Digest() {
+		t.Fatal("current catalogue selected the historical bundle")
+	}
+	pin, err := bundle.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", pin.Digest()); got != "dbb4e872dbf0f73e816f9f2f0ae6a1c274db7224bcc7c3edf917087cfaf316b7" {
+		t.Fatal("pre-basket bundle digest changed", got)
+	}
+	if got := fmt.Sprintf("%x", pin.Fingerprint(release, profile)); got != "d4b80dbe82202d0a8e66e1867d31432fde53269cf1cb2bc3fde62862b5398b89" {
+		t.Fatal("pre-basket rules fingerprint changed", got)
+	}
+	// These state digests and the Scout decision were recorded by the released
+	// runner. Replay the opening and resume at the trading window.
+	game := pin.Open()
+	if !game.SupportsRobber() || !game.SupportsProgress() {
+		t.Fatal("pre-basket rules lost a supported profile")
+	}
+	run(t, &game, "start", `["standard","off",3,"place",{"untilWon":10},["center",0,-1],"robber"]`)
+	for range 12 {
+		run(t, &game, "step", "0")
+	}
+	run(t, &game, "roll", "[2,3]")
+	checkpoint := game.CommittedState()
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(checkpoint))); got != "6d1530ad902b1647d55e8cb59482b08e8ee8f6c79c02472f34018274a258610e" {
+		t.Fatal("pre-basket opening and roll replay changed", got)
+	}
+	restored, err := pin.Restore(checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision := decide(t, &restored, 1); decision != "1" {
+		t.Fatal("restored Scout made a different decision", decision)
+	}
+	run(t, &restored, "step", "1")
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(restored.CommittedState()))); got != "2c6fdce997dc0574292dddd54ef53b4de6e249b40e7dbc435b7c910269cb682a" {
+		t.Fatal("pre-basket replay after restore changed", got)
+	}
 }
 
 func TestPinnedStandardRejectsBadBridge(t *testing.T) {

@@ -1,12 +1,183 @@
 package match
 
 import (
+	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sneat-games/hextlers/packs"
+	sj "go.starlark.net/lib/json"
+	"go.starlark.net/starlark"
 )
+
+func scoutTableAction(t *testing.T, g *Table, action int) (int, string) {
+	t.Helper()
+	// Give invitations deterministic timing: service the first unanswered
+	// responder before letting the active seat resolve the offer.
+	seat := g.Awaiting(1)
+	if seat == 0 {
+		seat = g.pos.P
+	}
+	decision, err := g.scoutDecision("decide", seat)
+	if err != nil {
+		t.Fatalf("action %d turn %d seat %d: choosing: %v", action, g.pos.Turn, seat, err)
+	}
+	if err := g.ScoutTrade(seat); err != nil {
+		t.Fatalf("action %d turn %d seat %d: applying %s: %v", action, g.pos.Turn, seat, decision, err)
+	}
+	return seat, decision
+}
+
+func nativeSnapshot(t *testing.T, g *Table) string {
+	t.Helper()
+	state, err := starlark.Call(thread(transitionSteps), sj.Module.Members["encode"], starlark.Tuple{g.native}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(state.(starlark.String))
+}
+
+func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {
+	value := starlark.NewDict(2)
+	child := starlark.NewList([]starlark.Value{starlark.MakeInt(1)})
+	_ = value.SetKey(starlark.String("z"), child)
+	_ = value.SetKey(starlark.String("a"), starlark.Tuple{child})
+	copy := cloneScoutState(value).(*starlark.Dict)
+	if got := copy.String(); got != `{"a": [[1]], "z": [1]}` {
+		t.Fatal("state was not canonicalized", got)
+	}
+	if err := child.SetIndex(0, starlark.MakeInt(2)); err != nil || copy.String() != `{"a": [[1]], "z": [1]}` {
+		t.Fatal("copy shared a nested mutable value", err)
+	}
+	selection, err := packs.Compose("standard,cities-and-knights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := openTable(selection, "standard", 4, 10, [32]byte{1}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, random := nativeSnapshot(t, g), g.random
+	if err := g.apply("step", strings.Repeat("1", 129)); err == nil {
+		t.Fatal("headless runner accepted an oversize argument")
+	}
+	failure := errors.New("test rule failure after mutation")
+	g.session.runner = starlark.NewBuiltin("mutate", func(_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
+		state := args[0].(*starlark.Dict)
+		if err := state.SetKey(starlark.String("won"), starlark.MakeInt(4)); err != nil {
+			return nil, err
+		}
+		return nil, failure
+	})
+	if err := g.apply("step", "0"); !errors.Is(err, failure) {
+		t.Fatal("expected the writable transaction to fail after mutation", err)
+	}
+	if result, err := runScoutGame(g, 1); err == nil || result.Decisions != 0 {
+		t.Fatal("read-only decision could mutate committed state", result, err)
+	}
+	if nativeSnapshot(t, g) != before || g.random != random {
+		t.Fatal("failed decision or transition changed the committed state or RNG")
+	}
+}
+
+// specscore:verifies feature/scout#ac:market
+func TestSeededScoutTablesReproduceGames(t *testing.T) {
+	for _, profile := range []struct {
+		mode string
+		goal int
+	}{{"standard", 10}, {"expansion", 13}} {
+		t.Run(profile.mode, func(t *testing.T) {
+			t.Parallel()
+			selection, err := packs.Compose("standard,cities-and-knights")
+			if err != nil {
+				t.Fatal(err)
+			}
+			open := func(seed [32]byte, native bool) *Table {
+				t.Helper()
+				table, err := openTable(selection, profile.mode, 4, profile.goal, seed, native)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return table
+			}
+			first, second, control := open([32]byte{1}, false), open([32]byte{1}, true), open([32]byte{2}, false)
+			if first.session.CommittedState() != nativeSnapshot(t, second) {
+				t.Fatal("same seed produced different openings")
+			}
+			var offers, replies int
+			diceDiffer := false
+			for action := 1; action <= 3000; action++ {
+				responder := first.Awaiting(1)
+				firstSeat, firstDecision := scoutTableAction(t, first, action)
+				secondSeat, secondDecision := scoutTableAction(t, second, action)
+				if firstSeat != secondSeat || firstDecision != secondDecision {
+					t.Fatalf("action %d: Scout decisions diverged: seat %d chose %s; seat %d chose %s", action, firstSeat, firstDecision, secondSeat, secondDecision)
+				}
+				if first.session.CommittedState() != nativeSnapshot(t, second) {
+					t.Fatalf("action %d turn %d seat %d after %s: committed states diverged", action, first.pos.Turn, firstSeat, firstDecision)
+				}
+				if !reflect.DeepEqual(first.log, second.log) {
+					t.Fatalf("action %d turn %d seat %d after %s: trade logs diverged", action, first.pos.Turn, firstSeat, firstDecision)
+				}
+				if responder != 0 {
+					replies++
+				}
+				if responder == 0 && first.pos.Market.Offer != nil && len(first.pos.Market.Offer.Replies) == 0 {
+					offers++
+				}
+				if !diceDiffer && control.pos.Won == 0 {
+					scoutTableAction(t, control, action)
+					diceDiffer = len(first.pos.Dice) > 0 && len(control.pos.Dice) > 0 && !slices.Equal(first.pos.Dice, control.pos.Dice)
+				}
+				if first.pos.Won != 0 {
+					if first.pos.Won != second.pos.Won || offers == 0 || replies == 0 || !diceDiffer {
+						t.Fatalf("outcome after action %d: winners %d and %d, offers %d, replies %d, different control dice %t", action, first.pos.Won, second.pos.Won, offers, replies, diceDiffer)
+					}
+					if first.random != second.random {
+						t.Fatalf("action %d: normal and headless runners consumed different random streams", action)
+					}
+					t.Logf("winner %d after %d actions, %d peer offers and %d replies", first.pos.Won, action, offers, replies)
+					return
+				}
+			}
+			t.Fatalf("bot-only game did not finish in 3000 actions; turn %d, scores %v", first.pos.Turn, first.pos.Score)
+		})
+	}
+}
+
+func BenchmarkFourScoutGames(b *testing.B) {
+	for _, profile := range []struct {
+		mode string
+		goal int
+	}{{"standard", 10}, {"expansion", 13}} {
+		b.Run(profile.mode, func(b *testing.B) {
+			selection, err := packs.Compose("standard,cities-and-knights")
+			if err != nil {
+				b.Fatal(err)
+			}
+			var actions, offers int
+			for iteration := uint64(1); b.Loop(); iteration++ {
+				var seed [32]byte
+				binary.LittleEndian.PutUint64(seed[:], iteration)
+				game, err := simulateScouts(selection, profile.mode, 4, profile.goal, 3000, seed)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if game.Winner == 0 {
+					b.Fatalf("seed %d did not finish in 3000 actions; scores %v", iteration, game.Score)
+				}
+				actions += game.Decisions
+				offers += game.PeerOffers
+			}
+			b.ReportMetric(float64(actions)/float64(b.N), "actions/game")
+			b.ReportMetric(float64(offers)/float64(b.N), "offers/game")
+		})
+	}
+}
 
 func TestTableTrades(t *testing.T) {
 	sel, _ := packs.Compose("standard,cities-and-knights")
