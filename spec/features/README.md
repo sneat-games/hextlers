@@ -18,7 +18,7 @@ Feature specifications for this project.
 | [Starlark bots and decision pacing](bots/README.md) | Draft | Give each bot a dedicated repository and run bounded Starlark decisions at least one second apart. |
 | [Match play](free-play/README.md) | Implementing | Run a complete match from the selected packs. |
 | [Standard local match](local-match/README.md) | Implementing | Run a game for two to four players on a compact island. |
-| [Scout bot](scout/README.md) | Implementing | Choose an ordinary action from a visible menu and negotiate exchanges with other seats or the bank. |
+| [Scout bot](scout/README.md) | Implementing | Choose legal actions, including scored route tactics and Cities & Knights progress cards, and negotiate exchanges with other seats or the bank. |
 | [Farm production](farm/README.md) | Implementing | Build beside your city or metropolis and earn one extra resource whenever that tile produces. |
 | [Iron World](iron-world/README.md) | Implementing | Add iron terrain and charge one iron for cities and new knights. |
 | [House rules](house-rules/README.md) | Implementing | Play with a rule from a folder. The game asks it questions, applies the answers and records what the rule did. |

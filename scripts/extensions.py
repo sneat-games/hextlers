@@ -1,5 +1,6 @@
 """Verify reviewed copies. Never load a remote pack at game runtime."""
 import argparse
+from collections import defaultdict, deque
 import hashlib
 import json
 import os
@@ -10,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "packs/lock.json"
+WASM_ARCHIVE = Path("packs/wasm-sources.lz")
 # The first-party catalogue is closed. New owners require a reviewed entry.
 SOURCES = {
     "farm": ("farm", "farm", set()),
@@ -56,6 +58,90 @@ def folder(pack):
 
 def local_path(pack, path):
     return folder(pack) / Path(path).name if path.startswith("pack/") else Path(path)
+
+
+def wasm_sources(root):
+    sources = {}
+    for pack in SOURCES.keys() - {"scout"}:
+        for path in paths(pack):
+            if path.endswith((".lean", ".star")):
+                model = local_path(pack, path)
+                sources[model.relative_to("packs").as_posix()] = (root / model).read_bytes().decode("utf-8")
+    return sources
+
+
+def pack_wasm_archive(data):
+    """Encode the literal and match tokens read by packs/catalog_wasm.go."""
+    packed = bytearray()
+    positions = defaultdict(lambda: deque(maxlen=32))
+
+    def literals(start, end):
+        for offset in range(start, end, 128):
+            run = data[offset:min(offset + 128, end)]
+            packed.append(len(run) - 1)
+            packed.extend(run)
+
+    cursor, literal_start = 0, 0
+    while cursor + 4 <= len(data):
+        size, distance, saving = 0, 0, 0
+        limit = min(67, len(data) - cursor)
+        for previous in reversed(positions[data[cursor:cursor + 4]]):
+            gap = cursor - previous
+            if gap > 65536:
+                break
+            match = 4
+            while match < limit and data[previous + match] == data[cursor + match]:
+                match += 1
+            net = match - (2 if gap <= 256 else 3)
+            if net > saving:
+                size, distance, saving = match, gap, net
+            if match == limit and gap <= 256:
+                break
+        if size:
+            literals(literal_start, cursor)
+            width = 1 if distance <= 256 else 2
+            packed.append((128 if width == 1 else 192) + size - 4)
+            packed.extend((distance - 1).to_bytes(width, "little"))
+            literal_start = cursor + size
+        end = cursor + max(1, size)
+        for offset in range(cursor, end):
+            positions[data[offset:offset + 4]].append(offset)
+        cursor = end
+    literals(literal_start, len(data))
+    return packed
+
+
+def unpack_wasm_archive(packed):
+    data = bytearray()
+    cursor = 0
+    while cursor < len(packed):
+        control = packed[cursor]
+        cursor += 1
+        if control < 128:
+            end = cursor + control + 1
+            require(end <= len(packed), "Truncated source archive literal")
+            data.extend(packed[cursor:end])
+            cursor = end
+        else:
+            width = 1 if control < 192 else 2
+            end = cursor + width
+            require(end <= len(packed), "Truncated source archive match")
+            distance = int.from_bytes(packed[cursor:end], "little") + 1
+            require(distance <= len(data), "Invalid source archive distance")
+            for _ in range(control % 64 + 4):
+                data.append(data[-distance])
+            cursor = end
+    return data
+
+
+def write_wasm_archive(root=ROOT):
+    data = json.dumps(wasm_sources(root), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    (root / WASM_ARCHIVE).write_bytes(pack_wasm_archive(data.encode("utf-8")))
+
+
+def check_wasm_archive(root=ROOT):
+    archived = json.loads(unpack_wasm_archive((root / WASM_ARCHIVE).read_bytes()))
+    require(archived == wasm_sources(root), "WASM source archive differs from the native sources")
 
 
 def project(data, source, target):
@@ -146,6 +232,7 @@ def pin(pack, rev, lock):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     check(pack, lock[pack])
+    write_wasm_archive()
     LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
 
 
@@ -161,6 +248,7 @@ if __name__ == "__main__":
         pin(name, revision, lock)
     else:
         require(set(lock) == set(SOURCES), "Incomplete catalogue")
+        check_wasm_archive()
         for name, recorded in lock.items():
             check(name, recorded, remote=args.upstream)
             print(name, recorded["commit"], "verified", "against upstream" if args.upstream else "locally")

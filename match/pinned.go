@@ -26,9 +26,9 @@ func EmbeddedStandardBundle() StandardBundle {
 }
 
 func standardBundle(sel catalogue) StandardBundle {
-	// The current catalogue and this retained bundle initially share the
-	// same providers. Only an explicit pin selects the older bridge and Scout.
-	if pinned, ok := sel.(StandardBundle); ok && pinned == PreBasketStandardBundle() {
+	// An explicit pin includes its adapter and Scout independently of the
+	// catalogue's choice of gameplay providers.
+	if pinned, ok := sel.(StandardBundle); ok && pinned.Bridge != "" && pinned.Scout != "" {
 		return pinned
 	}
 	std, _ := sel.Program("standard")

@@ -122,6 +122,9 @@ type catalogue interface {
 	HouseRules() []packs.HouseRule
 }
 
+// Only this Cities source uses the pending decision encoding projected below.
+const citiesPendingLayoutDigest = "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b"
+
 // specscore:implements feature/free-play#req:defense
 func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 	return bindAdapter(sel, strategy, adapterScript, true)
@@ -130,12 +133,14 @@ func bind(sel catalogue, strategy, adapterScript string) (*Session, error) {
 func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool) (*Session, error) {
 	std, _ := sel.Program("standard")
 	dev, devOK := sel.Program("develop")
+	devDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(dev)))
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
 	globals := starlark.StringDict{"json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
-		"progress_pips": starlark.None}
+		"progress_pips": starlark.None, "route_length": starlark.None,
+		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest)}
 	// Policy and economic effects always come from the same resolved module.
 	var extras starlark.Tuple
 	for _, option := range []struct{ id, action string }{{"farm", "farm"}, {"iron-world", "iron"}} {
@@ -205,6 +210,9 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 			_, robberTurns = code["robber_step"].(*starlark.Function)
 			_, turnHook := code["progress_step"].(*starlark.Function)
 			progressTurns = exposeActionPrice(globals, code) && turnHook
+			if route, _ := code["route_length"].(*starlark.Function); positionalHook(route, 3) {
+				globals["route_length"] = route
+			}
 		}
 		// Only the winning development module can supply this hook. The
 		// underlying Cities module may still exist after an override.
@@ -260,7 +268,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		}
 		session.progressDecks = decks
 		session.progressSource = [2]string{
-			fmt.Sprintf("%x", sha256.Sum256([]byte(dev))), fmt.Sprintf("%x", sha256.Sum256([]byte(metadata))),
+			devDigest, fmt.Sprintf("%x", sha256.Sum256([]byte(metadata))),
 		}
 	}
 	return session, nil
@@ -352,6 +360,48 @@ def scout_facts(s, seat):
             "cost":scout_cost(s, seat),
             "totals":[0] + [scout_total(s, seat) for seat in range(1,len(scores))]}
 
+def scout_progress_context(s, seat, phase, state):
+    if not cities_pending_layout or seat != s["p"]:
+        return None
+    data = state["pending"]
+    # These are earlier authorized choices or the public rank/readiness of
+    # a knight being transferred. Queues, draws and decks stay in the rules.
+    if phase in ("red", "number-second"):
+        return data
+    if phase == "retreat":
+        v, (kid, rank) = data
+        return [v, [kid, rank]]
+    if phase == "pledge-replace":
+        return [data[0], data[1]]
+    return None
+
+def scout_progress(s, seat):
+    actor = s.get("progressActor") or s["p"]
+    phase = s.get("progressPhase", "")
+    market = s["market"]
+    facts = {"phase":phase, "actor":actor, "before":s.get("before", False),
+             "robber":s.get("robber", -1), "robberOnline":s.get("robberOnline", False),
+             "tiles":[row[:] for row in s["tiles"]], "terrain":[row[:] for row in s["terrain"]],
+             "kinds":market["kinds"][:],
+             "rates":market["rates"][:] if seat == actor and not s.get("before") else []}
+    if "progressActor" not in s:
+        return facts
+    state = s.get("progress", {})
+    ready = state.get("active", {})
+    crane = state.get("crane", 0) if seat == actor else 0
+    prices = s.get("cityRules", {}).get("price", [])
+    levels = s.get("levels", [[] for _ in s["score"]])
+    facts.update({"context":scout_progress_context(s, seat, phase, state),
+                  "walls":s.get("walls", [0] * len(s["sites"]))[:], "levels":[row[:] for row in levels],
+                  "knights":[[(kid,rank,ready.get(str(kid),False)) for kid,rank in army] for _,_,army in s["sites"]],
+                  "improvePrices":[max(0,prices[level]-crane) if level < len(prices) else -1 for level in levels[seat]],
+                  "crane":crane, "clinic":[row[:] for row in state.get("clinic", [])] if seat == actor else [],
+                  "promoted":state.get("promoted", [])[:] if seat == actor else [],
+                  "fleet":state.get("fleet", [])[:] if seat == actor else [],
+                  "merchant":s.get("merchant",-1), "merchantSeat":s.get("merchantSeat",0),
+                  "barbarians":s.get("barbarians",0), "cards":s.get("cards",[])[:]})
+    return facts
+
 def scout_board(s, seat):
     income = [[] for _ in s["sites"]]
     robber = s.get("robber",-1)
@@ -362,21 +412,33 @@ def scout_board(s, seat):
                 income[v].append((kind, roll, guild))
     metropolis = (s["mode"] == "expansion" and "cityRules" in s and
                   max(s["levels"][seat]) >= s["cityRules"]["unlock"] and ask("develop","city","metropolis","own"))
-    return {"player":seat, "mode":s["mode"], "sites":[(owner,base) for owner,base,_ in s["sites"]],
+    board = {"player":seat, "mode":s["mode"], "sites":[(owner,base) for owner,base,_ in s["sites"]],
             "income":income, "roads":[r[:] for r in s["roads"]], "edges":[e[:] for e in s["edges"]],
             "stock":s["stock"][seat], "opening":bool(s["opening"]), "metropolisUnlocked":metropolis}
+    if route_length != None and "route" in s:
+        route = s["route"]
+        board["route"] = {"holder":route["holder"], "lengths":route["lengths"][:],
+                          "minimum":route["minimum"], "points":route["points"]}
+        board["routeLength"] = route_length
+        board["routeCache"] = {}
+        board["knights"] = [[(kid,rank) for kid,rank in army] for _,_,army in s["sites"]]
+    if not s["opening"] and ("progressActor" in s or s.get("robberOnline")):
+        board["progress"] = scout_progress(s, seat)
+    return board
 
-def choose_menu(s, args):
+def choose_menu(s, args, board=None, facts=None):
     pending = bool(s.get("progressPhase"))
-    if board_strategy and "opening" in s and any([m[0] in ("settle","city","metropolis","road","progress-build") for m in s["menu"]]):
+    menu = [move[:] for move in s["menu"]]
+    if board_strategy and "opening" in s and ("route" in s or "progressActor" in s or s.get("robberOnline") or
+       any([m[0] in ("settle","city","metropolis","road","progress-build") for m in menu])):
         seat, market = s["p"], s["market"]
-        board = dict(scout_board(s, seat), **scout_facts(s, seat))
+        board = dict(board if board != None else scout_board(s, seat), **(facts if facts != None else scout_facts(s, seat)))
         board["mine"] = scout_wallet(s, seat)
         board["ports"] = [port[:] for port in market["ports"]] if not market.get("closed") else []
-        return choose(s["menu"], args[0], args[1], args[2], pending, board)
+        return choose(menu, args[0], args[1], args[2], pending, board)
     if pending:
-        return choose(s["menu"], args[0], args[1], args[2], True)
-    return choose(s["menu"], *args)
+        return choose(menu, args[0], args[1], args[2], True)
+    return choose(menu, *args)
 
 def decide(s, arg, bank_only=False):
     p, who = s["p"], arg[3]
@@ -391,7 +453,7 @@ def decide(s, arg, bank_only=False):
     if s.get("discard",0):
         if who != p:
             fail("not discarding")
-        return choose(s["menu"],*arg[:3])
+        return choose_menu(s,arg[:3])
     m = dict(s["market"])
     peers = [n for n in range(1,len(s["score"])) if n != p and s["score"][n] and n not in m["used"]]
     offer = m["offer"]
@@ -403,14 +465,15 @@ def decide(s, arg, bank_only=False):
         m["offer"] = dict(offer, replies={}, peers=[who])
     elif offer and len(offer["replies"]) != len(offer["peers"]):
         fail("pending responses")
-    view = dict(scout_facts(s, who), seat=who, active=p, market=m,
+    facts, board = scout_facts(s, who), scout_board(s, who)
+    view = dict(facts, seat=who, active=p, market=m,
                 # Only the active seat can have a played turn discount.
                 opponentCost=scout_cost(s, p if who != p else 0),
                 partners=peers if p == who and not bank_only else [], mine=scout_wallet(s, who),
-                menu=[move[:] for move in s["menu"]] if who == p else [], board=scout_board(s, who))
+                menu=[move[:] for move in s["menu"]] if who == p else [], board=board)
     action = scout_trade(view,*arg[:3])
     if action == None and who == p and not offer:
-        return choose_menu(s,arg[:3])
+        return choose_menu(s,arg[:3],board,facts)
     return action
 
 # Both opening qualification and restore use only the selected terrain.
