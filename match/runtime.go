@@ -288,7 +288,7 @@ func (s *Session) Run(op, data string) (string, error) {
 
 func (s *Session) run(op, data string, wire bool) (string, error) {
 	maxArgBytes := maxRuleArgBytes
-	if op == "start" && s.progress {
+	if op == "start" && (s.progress || s.development) {
 		maxArgBytes = maxStartBytes
 	}
 	if len(data) > maxArgBytes {
@@ -346,7 +346,7 @@ func (s *Session) run(op, data string, wire bool) (string, error) {
 		}
 		result = string(value)
 	}
-	if op == "start" && s.progress && !s.matchesProgressOpening(data, result) {
+	if op == "start" && (s.progress || s.development) && !s.matchesProgressOpening(data, result) {
 		return "", fmt.Errorf("progress opening stacks do not match the committed permutations")
 	}
 	if income != nil {
