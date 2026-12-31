@@ -20,23 +20,23 @@
     }
   },
   "farm": {
-    "commit": "8dbf746635ee8d2c538b36b214d7319e7c0891f4",
+    "commit": "8994ce64412ab26a132c4daea8a3cce3a5b2225a",
     "repository": "sneat-games/hextlers-ext-farm",
     "sha256": {
       "pack/Farm.lean": "f75ff85c24b569e9e7870aa5bb7b2a5cc08d2b41be315da86635383e17987276",
       "pack/farm.star": "7c45cb5ed4e9d7c2b5d963e0d572f1bd257488a9020f5510eae8d416c95f1075",
       "pack/manifest.json": "c11659c7f28888028cee0032a562d9d2db7ee66f4336c421b0496a21fb0311fc",
-      "spec/features/farm/README.md": "2e7195de85023d8010dc951940027d9c363b3b32cb5df323f4317e32553d0e1f"
+      "spec/features/farm/README.md": "89bb5adf03eef5d2c4d009d40e978dc8b044f8e6155447fb346dabe28ba08d23"
     }
   },
   "iron-world": {
-    "commit": "5ab8be84cbf4443490154008e4bb1fd3b542208f",
+    "commit": "c8b2b7bdaa495c86bc24cd16baf4d2ade0a47f6e",
     "repository": "sneat-games/hextlers-ext-iron-world",
     "sha256": {
       "pack/Iron.lean": "6af5cc5c3ed002ae95a4d3ccad6b9542d079f2504148ecf9dcb06557af90b6a3",
       "pack/iron.star": "8c3c563308dc20f8612efd7c1065789a7d8374f6b766f86048b79c32547bca47",
       "pack/manifest.json": "0ecb3777bfbb873cc081cf3176efc637887d2a8e89a9024eaf9944d7460ac4a5",
-      "spec/features/iron-world/README.md": "747d69d7bc26174bffb61f9271f5029937a6aeedc5364346c80afd36d72ce365"
+      "spec/features/iron-world/README.md": "37db6a5431cdea2ac91137f4cf962d7787149b103057ba800500cd1d07d0845c"
     }
   },
   "scout": {
@@ -50,13 +50,13 @@
     }
   },
   "standard": {
-    "commit": "067976ad7cd489d7a2069d76a87087c723b3f5b5",
+    "commit": "12a21741b27eba09fe02661fb0e324804a47cd77",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
-      "pack/Standard.lean": "569ccc6aadf38e1866ad0d58b60d6280b94a20dc96c40f9a1f300b83115d92ca",
-      "pack/manifest.json": "e79a623a929fddddba04055bdbcc42639aca8d1b4be736ffca8c1a8136c6f15c",
-      "pack/standard.star": "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9",
-      "spec/features/local-match/README.md": "e73e27de118e4fac5d792d779fe748e11e7957b25ee5f9a4cfc0c71a341a4d75"
+      "pack/Standard.lean": "2a52024a5be733c586f5c0497d2c4d502f4832f35f5ba06a6b7fc20e5a7affb6",
+      "pack/manifest.json": "a7a6c936cd5592fe4223f5a9ff78295aeb8574cd6c389f9e14b016063ae79d03",
+      "pack/standard.star": "7b489c43c1879691e94574c876117b6b7e694e0e931cdda21e6e3f4f48983aa0",
+      "spec/features/local-match/README.md": "6c95a8d76fbda4e2a9551653bc6e5ae5b591e26a21956b159eb0f785d2cdda51"
     }
   },
   "storm-ports": {

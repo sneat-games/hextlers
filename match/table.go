@@ -1,6 +1,7 @@
 package match
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,8 +39,30 @@ type Board struct {
 	Score, Dice, Stock, Cards, Farms, Walls, Guilds []int
 	Terrain, Coords, Tiles, Edges, Roads, Levels    [][]int
 	Sites                                           []json.RawMessage
-	Route                                           *RouteAward `json:",omitempty"`
+	Route                                           *RouteAward   `json:",omitempty"`
+	StartingCards                                   StartingCards `json:",omitempty"`
 	Clock                                           struct{ Pre, Turn, Bonus int }
+}
+
+// StartingCards names what a player holds before the first roll. The host
+// chooses it before the game. The zero value deals both kinds, as every game
+// did before the choice existed.
+type StartingCards string
+
+const (
+	BothStartingCards StartingCards = ""
+	// SecondBuilding deals one card for each producing tile at the second home.
+	SecondBuilding StartingCards = "second"
+	// EachResource deals one card of each enabled resource.
+	EachResource    StartingCards = "each"
+	NoStartingCards StartingCards = "none"
+)
+
+// TableOptions holds the settings with a default.
+type TableOptions struct {
+	// Strategy is trusted Starlark source. Scout plays when it is empty.
+	Strategy      string
+	StartingCards StartingCards
 }
 
 // RouteAward records the Longest Route holder and one length per seat.
@@ -118,20 +141,30 @@ func (t *Table) View(seat int) SeatView {
 // OpenTable starts the selected trusted rules from a seed. Use a fresh
 // private seed for a live game and a fixed one for repeatable simulations.
 func OpenTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte) (*Table, error) {
-	return OpenTableWithBot(sel, mode, seats, goal, seed, bot)
+	return OpenTableWith(sel, mode, seats, goal, seed, TableOptions{})
 }
 
 // OpenTableWithBot uses a trusted Starlark strategy for every automated seat.
 // The strategy supplies choose and trade, with the same inputs as Scout.
 func OpenTableWithBot(sel packs.Selection, mode string, seats, goal int, seed [32]byte, strategy string) (*Table, error) {
+	return openTable(sel, mode, seats, goal, seed, strategy, BothStartingCards)
+}
+
+// OpenTableWith also accepts the choice of starting cards.
+// specscore:implements feature/local-match#req:starting-cards
+func OpenTableWith(sel packs.Selection, mode string, seats, goal int, seed [32]byte, options TableOptions) (*Table, error) {
+	return openTable(sel, mode, seats, goal, seed, cmp.Or(options.Strategy, bot), options.StartingCards)
+}
+
+func openTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, strategy string, cards StartingCards) (*Table, error) {
 	s, err := bind(sel, strategy, bridge)
 	if err != nil {
 		return nil, err
 	}
-	return startTable(sel, mode, seats, goal, seed, *s)
+	return startTable(sel, mode, seats, goal, seed, *s, cards)
 }
 
-func startTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, session Session) (*Table, error) {
+func startTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte, session Session, cards StartingCards) (*Table, error) {
 	t := &Table{session: session, random: *rand.NewChaCha8(seed), rules: sel.HouseRules()}
 	combat := "off"
 	if sel.Module("conquestor/attack.star") != "" {
@@ -147,6 +180,9 @@ func startTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte
 		if mode == "standard" && session.SupportsRobber() {
 			args = append(args, "robber")
 		}
+	}
+	if cards != BothStartingCards {
+		args = append(args, map[string]StartingCards{"startingCards": cards})
 	}
 	data, _ := json.Marshal(args)
 	text, err := t.session.StartLive(string(data))

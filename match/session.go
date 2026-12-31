@@ -137,7 +137,9 @@ const citiesPendingLayoutDigest = "252e5868f2cfa9531668823014fac4627e58ea9664090
 // Review each callback independently of any changes to the layout digest.
 const (
 	readOnlyCitiesPrices   = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
-	readOnlyStandardPrices = "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9"
+	readOnlyStandardPrices = "7b489c43c1879691e94574c876117b6b7e694e0e931cdda21e6e3f4f48983aa0"
+	// The same price hooks, as released before the starting cards were a choice.
+	priorReadOnlyStandardPrices = "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9"
 )
 
 // specscore:implements feature/free-play#req:defense
@@ -149,14 +151,17 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	std, _ := sel.Program("standard")
 	dev, devOK := sel.Program("develop")
 	devDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(dev)))
-	trustedPrices := devDigest == readOnlyCitiesPrices && fmt.Sprintf("%x", sha256.Sum256([]byte(std))) == readOnlyStandardPrices
+	stdDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(std)))
+	trustedPrices := devDigest == readOnlyCitiesPrices && (stdDigest == readOnlyStandardPrices || stdDigest == priorReadOnlyStandardPrices)
+	// Both adapters detach their rows in the same way.
+	readerAdapter := adapterScript == bridge || adapterScript == preStartingBridge
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
 	globals := starlark.StringDict{"enumerate": moduleGlobals["enumerate"], "json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
 		"devOK": starlark.String(devOK), "duelOK": starlark.String(duelOK), "combat": starlark.Bool(combat != ""),
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None, "route_length": starlark.None, "map_income": mapIncome,
-		"private_road_rows":     starlark.Bool(adapterScript == bridge && trustedPrices),
+		"private_road_rows":     starlark.Bool(readerAdapter && trustedPrices),
 		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest || devDigest == priorCitiesPendingLayoutDigest)}
 	// Policy and economic effects always come from the same resolved module.
 	var extras starlark.Tuple
@@ -278,8 +283,9 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	// Every bot uses the same adapter. A custom bridge or price callback
 	// can write to arbitrary scratch fields. Only share board inputs when
 	// the adapter and the two callbacks that can receive the board are readers.
-	session.readBoard = adapterScript == bridge && (!session.progress || trustedPrices)
+	session.readBoard = readerAdapter && (!session.progress || trustedPrices)
 	session.development = session.robber && developmentTurns && ((strategy == bot && adapterScript == bridge) ||
+		(strategy == preStartingScout && adapterScript == preStartingBridge && std == preStartingStandard && dev == preStartingDevelopment) ||
 		(strategy == preAllocationScout && adapterScript == preAllocationBridge && std == preAllocationStandard && dev == preDealtDevelopment))
 	if session.progress {
 		catalog, err := session.Run("progress-catalog", "null")
@@ -541,12 +547,12 @@ def invoke(raw, op, data):
             return json.encode(decide(state,arg,op == "bankbot"))
         return json.encode(choose_menu(state,arg))
     if op == "start":
-        if type(arg) != "list" or len(arg) not in [2,3,4,5,6,7] or (arg[1] == "on") != combat:
+        if type(arg) != "list" or len(arg) not in [2,3,4,5,6,7,8] or (arg[1] == "on") != combat:
             fail("bad profile")
-        if len(arg) == 7 and (arg[6] == "robber" or type(arg[6]) == "dict"):
+        if len(arg) >= 7 and (arg[6] == "robber" or type(arg[6]) == "dict"):
             if not robber_profile or arg[0] != "standard":
                 fail("robber requires compatible Standard rules")
-        elif len(arg) == 7 and not progress_enabled:
+        elif len(arg) >= 7 and not progress_enabled:
             fail("progress requires compatible turn, development and Scout providers")
     updated = play(state, op, arg, ask, campaign, resolve_extras if combat else None, extras, city,
                    *([rules] if rules else []))
@@ -560,7 +566,7 @@ def invoke(raw, op, data):
         # Preview only current, legal farm offers. Reuse the same provider
         # selection as apply, without changing the order or its arguments.
         updated["farmOffers"] = {str(m[1]): ext["first_city"](updated, m[1], updated["p"]) for m in updated["menu"] if m[0] == "farm"}
-    if op == "start" and len(arg) == 7 and arg[0] == "expansion":
+    if op == "start" and len(arg) >= 7 and arg[0] == "expansion":
         number_tiles(updated)
     return json.encode(updated)
 ` + quoteBridge

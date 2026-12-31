@@ -75,6 +75,13 @@ match/pre_development/standard.star
 match/pre_development/choose.star
 match/pre_development/bridge.star
 match/development_test.go
+match/pre_starting.go
+match/pre_starting/bridge.star
+match/pre_starting/choose.star
+match/pre_starting/develop.star
+match/pre_starting/manifest.json
+match/pre_starting/standard.star
+match/starting_cards_test.go
 match/pre_route.go
 match/pre_route/bridge.star
 match/pre_route/choose.star
