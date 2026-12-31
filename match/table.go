@@ -181,7 +181,9 @@ func startTable(sel packs.Selection, mode string, seats, goal int, seed [32]byte
 			args = append(args, "robber")
 		}
 	}
-	if cards != BothStartingCards {
+	// The choice is the eighth argument. A menu-only bot plays Standard without
+	// the robber, whose shorter start has no place for it.
+	if cards != BothStartingCards && len(args) == 7 {
 		args = append(args, map[string]StartingCards{"startingCards": cards})
 	}
 	data, _ := json.Marshal(args)

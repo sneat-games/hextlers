@@ -38,6 +38,10 @@ func TestMenuOnlyStrategyUsesNativeTable(t *testing.T) {
 	if g.session.native == nil || g.session.SupportsRobber() || g.View(0).RobberOnline {
 		t.Fatal("four-argument strategy did not open its compatible native profile")
 	}
+	options := TableOptions{Strategy: menuOnlyStrategy, StartingCards: SecondBuilding}
+	if _, err := OpenTableWith(selection, "standard", 2, 4, [32]byte{1}, options); err != nil {
+		t.Fatal(err)
+	}
 	if got, err := g.scoutDecision("bankbot", 1); err != nil || got != "0" {
 		t.Fatal(got, err)
 	}
