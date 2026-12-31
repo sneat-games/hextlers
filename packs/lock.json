@@ -40,7 +40,7 @@
     }
   },
   "scout": {
-    "commit": "70ede939c995f4d9a3eabec2ca80be67f08e527a",
+    "commit": "8bbc6c38a2d43ddb522425389b8059d3dc9652aa",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
       "pack/Choose.lean": "cb33d5095cc06108e00bceaf338042484ad7c1bf31140c002bd5756d44f3e3d5",
