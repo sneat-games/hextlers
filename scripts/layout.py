@@ -124,6 +124,7 @@ match/scout_market_test.go
 match/scout_progress_test.go
 match/scout_rivals_test.go
 match/scout_safe_test.go
+match/scout_steps_test.go
 match/scout_simulate.go
 match/scout_supply_test.go
 match/session.go
