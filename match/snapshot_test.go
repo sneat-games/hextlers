@@ -20,18 +20,32 @@ func TestGuildsDecisionTranscripts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	earlier, err := Earlier(false, false, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := New(false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
+		rules     *Session
 		seed      byte
 		decisions int
 		digest    string
 	}{
-		{5, 732, "1745a4a4eb5094e76eae185a1b176a78e5e6714f35af0fe6fc1b42249847bf4e"},
-		{6, 622, "367899ad8d8c353f13c691c3f7837ed337f4233d2af934ac357ffcf481ede9b4"},
-		{7, 542, "12a0b58bad7acf1d5ec003760512fe05937bbfe52edcd6d74f667def4d79d9c3"},
-		{8, 759, "7e234a4fadbc221b5811fd865d6640139ba558f6f85df43b5b995911eba545d8"},
+		// Recorded by the released engine 2ab0d1f, for its rules and its Scout.
+		{earlier, 5, 732, "1745a4a4eb5094e76eae185a1b176a78e5e6714f35af0fe6fc1b42249847bf4e"},
+		{earlier, 6, 622, "367899ad8d8c353f13c691c3f7837ed337f4233d2af934ac357ffcf481ede9b4"},
+		{earlier, 7, 542, "12a0b58bad7acf1d5ec003760512fe05937bbfe52edcd6d74f667def4d79d9c3"},
+		{earlier, 8, 759, "7e234a4fadbc221b5811fd865d6640139ba558f6f85df43b5b995911eba545d8"},
+		{current, 5, 673, "82a3911bae5ab18982adc245537333b2ae71eeae4e2e0ede31f38c803c83c8aa"},
+		{current, 6, 715, "93e75e7638329a516fb98cab0175c5c3a64483e91114acfe16d3f45732091464"},
+		{current, 7, 533, "548c7a82763966b8fe7bee2039ddc36ae765443028450ddd78aff2f41bd3be65"},
+		{current, 8, 876, "1f794e11fc0ef98cf1215c5b8ca570f5e213327babb31987ff5ba976e0d64f6d"},
 	} {
-		t.Run(fmt.Sprintf("seed-%d", tc.seed), func(t *testing.T) {
-			table, err := OpenTable(sel, "expansion", 4, 13, [32]byte{tc.seed})
+		t.Run(fmt.Sprintf("seed-%d-%d", tc.seed, tc.decisions), func(t *testing.T) {
+			table, err := startTable(sel, "expansion", 4, 13, [32]byte{tc.seed}, *tc.rules, BothStartingCards)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -324,6 +338,7 @@ func BenchmarkGuildsDecision(b *testing.B) {
 // expected result. The order of the action list determines the recorded move.
 // specscore:verifies feature/bots#ac:shared-runtime
 func TestBuildSitesAndMenuAcrossRevisions(t *testing.T) {
+	recruitAtHome := map[string]string{"previous": `[["recruit",0]]`, "current": `[]`}
 	for name, b := range map[string]StandardBundle{"previous": PreAllocationStandardBundle(), "current": EmbeddedStandardBundle()} {
 		t.Run(name, func(t *testing.T) {
 			const sites = `
@@ -346,7 +361,7 @@ def allow(*args):
 def check():
     s = {"p":1, "sites":[[1,1,[]],[1,0,[[9,2],[3,1]]],[0,0,[]],[0,0,[]],[0,0,[]]],
          "edges":[[0,1],[1,2],[1,3],[2,4]],"roads":[[1,2,1]],"stock":[0,1],"combat":"off"}
-    expected = [["wait"],["city",0],["recruit",0],["promote",1,9],["promote",1,3],
+    expected = [["wait"],["city",0]]+RECRUIT_AT_HOME+[["promote",1,9],["promote",1,3],
                 ["settle",2],["recruit",2],["road",0,1],["road",1,3],["road",2,4]]
     got = candidates(s,allow,None)
     if got != expected:
@@ -359,7 +374,7 @@ def check():
 check()
 `
 			for _, test := range []struct{ name, source, fixture string }{
-				{"bot", b.Scout, sites}, {"standard", b.Standard, menu},
+				{"bot", b.Scout, sites}, {"standard", b.Standard, strings.Replace(menu, "RECRUIT_AT_HOME", recruitAtHome[name], 1)},
 			} {
 				program, err := loadMatchModule(test.name, test.source, false)
 				if err != nil {

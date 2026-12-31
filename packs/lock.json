@@ -1,22 +1,22 @@
 {
   "cities-and-knights": {
-    "commit": "34b50795e29015ebedb5582da6310d71723365d0",
+    "commit": "1afed9e6712917be914a46ac8d1a3dbbb284bcb6",
     "repository": "sneat-games/hextlers-ext-cities-and-knights",
     "sha256": {
-      "pack/Develop.lean": "a6eedafab617b5dbd110517b463009bcc0db7e657dbcae7fcc53db50fe38d8dc",
-      "pack/develop.star": "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f",
-      "pack/manifest.json": "725338cb19e61555ebbaf6a72a61d7a601ee7bf6edc77433e1cf46f8d644baee",
-      "spec/features/cities-and-knights/README.md": "002ff1e5bdbd9097d3187f3c820ad63123f907bf6e6431deae68421d5de90b46"
+      "pack/Develop.lean": "09b3c3630cfe535b97576b5a093fec214d6728aeef0cf6443759d9aea8dc4a5b",
+      "pack/develop.star": "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392",
+      "pack/manifest.json": "3dc53d8970ad9c659cdf2dd3a3ba8fb2630c0f835f1ffddcacf16bc722889d2a",
+      "spec/features/cities-and-knights/README.md": "cd6f3fa1828b10eb35b18dbe28f9dc9cd3ab8debbe77723d4549ec90ecbbe28c"
     }
   },
   "conquestor": {
-    "commit": "bdf07bd0c556df74b2e865d0e205c8372eaa141e",
+    "commit": "0c9e2335a936780fcf43128cf26a67f307a93958",
     "repository": "sneat-games/hextlers-ext-conquestor",
     "sha256": {
-      "pack/Attack.lean": "69420b8ae67d34d65f77a6a0042ebb093e99a561251cd9516699c0764b676658",
-      "pack/attack.star": "5e3bade703f7e17caff36e61a4ddf2645521938970a40246258be49134d43aec",
-      "pack/manifest.json": "3fb756e55145655165ffcb16cb8282d320202d2b71e09251b2e8fa9074a29244",
-      "spec/features/conquestor-attack/README.md": "2496f05e23ea7b4a4653349c4575280ec2d9176cb1bf04dbb9e693cad4b09f9e"
+      "pack/Attack.lean": "4bafa14868ee39e68e774c547440bfe67b0fea37e48737da348935933b4fe1f8",
+      "pack/attack.star": "d1d3cb4ac3191d01e4f156e28a31e2abb2413c29ae75d2d237dc3db31d7ac574",
+      "pack/manifest.json": "2a0e8c667c5aa68018d13fbafca025865b363d4df7badbac03518bc423c2eecf",
+      "spec/features/conquestor-attack/README.md": "2963aa949f5d1bf343dc0a823d690bf5f390a9a7c5f8e929212464405fdbaab8"
     }
   },
   "farm": {
@@ -40,23 +40,23 @@
     }
   },
   "scout": {
-    "commit": "882aca8df45366dec9ae4fd03d826a80db32bc76",
+    "commit": "bd40f5c85845c6e9e4abdcd932b43610c2cf6476",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
-      "pack/Choose.lean": "6973f70a4ab4edf1101d9180e3c7e63904f8b38efd4d88168d5883088f4f4747",
-      "pack/choose.star": "79be6fc5c392239b675daab5b20a1d8d409442ffb696f0e4304a480763366b9d",
-      "pack/manifest.json": "691060dc5d8ebcdbb3f1648d669eb14ef2a98014f7d877ba073196d681fd3a8b",
-      "spec/features/scout/README.md": "37cff7bb8041daab03f618483ef308a8bb825ab2a5c0fbb769cf856e6ea5305a"
+      "pack/Choose.lean": "51e3c0e6ecd71164d28dc53c1e34cab44d74b756d2b4fb00e01074d380ce1973",
+      "pack/choose.star": "e4691ac5a1e83e4ddf28088c0a62ff729077ab93bff06dfd08a4fd2572ee2778",
+      "pack/manifest.json": "63a4fe3ed3572a70ec9a164591b8a17d62345cae261ba18910c3dee280b320cc",
+      "spec/features/scout/README.md": "5c1f2928575424e09f343203c568b0c8b619a98ec95d32295858b86b4dd0756c"
     }
   },
   "standard": {
-    "commit": "12a21741b27eba09fe02661fb0e324804a47cd77",
+    "commit": "4223dc196a54678d5c040bd0eb3c5a1451bc3b4a",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
-      "pack/Standard.lean": "2a52024a5be733c586f5c0497d2c4d502f4832f35f5ba06a6b7fc20e5a7affb6",
+      "pack/Standard.lean": "9f6ce923c0a4581c35459c81daac6660bed4cb51a4acecd9f5fcdbe38526e0e9",
       "pack/manifest.json": "a7a6c936cd5592fe4223f5a9ff78295aeb8574cd6c389f9e14b016063ae79d03",
-      "pack/standard.star": "7b489c43c1879691e94574c876117b6b7e694e0e931cdda21e6e3f4f48983aa0",
-      "spec/features/local-match/README.md": "6c95a8d76fbda4e2a9551653bc6e5ae5b591e26a21956b159eb0f785d2cdda51"
+      "pack/standard.star": "9c31016b49b40dfa91e6a197b646ca09d65b8c0b815dd002015e2e65e7d9c719",
+      "spec/features/local-match/README.md": "195bf8c164d778e38f4adcd2a9eff51ecb8bf6bc5a59bb250b56032641add44c"
     }
   },
   "storm-ports": {

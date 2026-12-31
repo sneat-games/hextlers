@@ -23,6 +23,10 @@ Packs define single rules. Players and extension authors need those rules to wor
 
 Start Standard or Guilds & Knights for two to four seats, each held by a person or a bot. Conquestor, Farm and Iron World are optional in both. The scheduled seat acts until it wins, ends its turn or runs out of time. Rebuild the legal menu before accepting a move, and reject anything not on it. A rejected move changes nothing.
 
+#### REQ: earlier-rules
+
+A saved game or a replay records menu positions, so it continues only under the rules it started with. When a release changes a menu or an effect, keep the released sources of Standard, Guilds & Knights, Conquestor, the adapter and the Scout, and open games of that release with them. A new game always uses the current rules.
+
 #### REQ: defense
 
 After a seven, use Standard's discard count, order and menu. In Iron World, pay all iron income, including linked farms, before working out any discard, and never pay it twice. Stop normal play until every affected seat has discarded. Losing a walled city removes its wall and protection before the next action.
@@ -60,6 +64,14 @@ Both presets have four forests, four pastures, four grain fields, three brick hi
 ### AC: siege
 
 **Given** a guarded city of strength three, **when** two adjacent level-two knights attack, **then** four beats three. A tie fails. Ignore knights that are distant or not connected.
+
+### AC: knights
+
+**Given** whole games between bots with and without Conquestor, **when** checking the board after every action, **then** a knight appears only at a corner outside, no home holds a knight without Conquestor, and with it no knight enters a full home. Knights disappear only through a battle or a card. **When** a knight chases the robber, **then** only its readiness changes until the player chooses the new tile, and the same turn goes on after the theft.
+
+### AC: earlier-rules
+
+**Given** eight whole games recorded by the previous release, with every rule pack among them, **when** replaying them under its rules, **then** every decision and every complete state is the same.
 
 ### AC: privacy
 

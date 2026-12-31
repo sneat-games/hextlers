@@ -17,8 +17,9 @@ func withCards(start, choice string) string {
 }
 
 // Every digest and decision here was recorded by the released engine before
-// the starting cards became a choice. The frozen bundle and the current rules
-// must both reproduce the recorded games.
+// the starting cards became a choice. The frozen bundle must reproduce them.
+// The current rules still reproduce the Standard game. Their knights and their
+// Scout changed Guilds & Knights.
 func TestPreStartingStandardBundleExact(t *testing.T) {
 	bundle := PreStartingStandardBundle()
 	if standardBundle(providerCatalogue{bundle}) != bundle || bundle.Digest() == EmbeddedStandardBundle().Digest() {
@@ -46,6 +47,9 @@ func TestPreStartingStandardBundleExact(t *testing.T) {
 			{guildsStart, "[2,3,4]", "39473ab15e84ea314419363597c0f30c8e36626a668f716076a3dbf945ea55b1",
 				"11", "87d7a07f6048485103780b9ca02ccdec7135540feb3aa6115e72c805f4a8ab36"},
 		} {
+			if name == "current" && tc.start == guildsStart {
+				continue
+			}
 			game := pin.Open()
 			if !game.SupportsDevelopment() || !game.SupportsProgress() || !game.readBoard {
 				t.Fatal(name, "lost a profile or its shared board")

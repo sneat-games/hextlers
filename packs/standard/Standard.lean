@@ -459,13 +459,60 @@ theorem mustReachEmptySite (a e linked emptySite : Bool)
 
 def canAct (kind : String) (moved recruited : Bool) : Bool :=
   match kind with
-  | "move" | "attack" | "capture" | "defeat" => !(moved || recruited)
+  | "move" | "attack" | "capture" | "defeat" | "chase" => !(moved || recruited)
   | _ => true
 
 theorem cannotMoveThenAttack (recruited : Bool) :
     canAct "attack" true recruited = false := by cases recruited <;> decide
 
 theorem positiveSerial (n : Nat) : n + 1 > n ∧ n + 1 ≠ 0 := by omega
+
+-- specscore:formalizes feature/local-match#req:knight-places
+def canRecruit (combat home reached : Bool) (knights : Nat) : Bool :=
+  !home && reached && (combat || knights == 0)
+
+def canSettleOver (combat : Bool) (knights : Nat) : Bool :=
+  knights ≤ (if combat then 1 else 0)
+
+theorem neverRecruitAtHome (combat reached : Bool) (knights : Nat) :
+    canRecruit combat true reached knights = false := by simp [canRecruit]
+
+-- Without Conquestor neither a recruit nor a new home puts a knight inside.
+theorem homesStayEmpty (knights : Nat) (h : canSettleOver false knights = true) :
+    knights = 0 := by
+  simp [canSettleOver] at h
+  exact h
+
+theorem settlementFits (combat : Bool) (knights : Nat)
+    (h : canSettleOver combat knights = true) : knights ≤ 1 := by
+  cases combat <;> simp [canSettleOver] at h <;> omega
+
+def showPlaces : IO Unit := do
+  for combat in [false,true] do
+    for knights in [:4] do
+      IO.println (canSettleOver combat knights)
+      for home in [false,true] do
+        for reached in [false,true] do
+          IO.println (canRecruit combat home reached knights)
+
+-- specscore:formalizes feature/local-match#req:chase
+def canChase (home beside rested ready : Bool) : Bool := !home && beside && rested && ready
+
+theorem neverChaseFromHome (beside rested ready : Bool) :
+    canChase true beside rested ready = false := by simp [canChase]
+
+theorem noChaseAfterReadying (home beside ready : Bool) :
+    canChase home beside false ready = false := by simp [canChase]
+
+theorem chaseSpendsKnight (home beside rested : Bool) :
+    canChase home beside rested false = false := by simp [canChase]
+
+def showChases : IO Unit := do
+  for home in [false,true] do
+    for beside in [false,true] do
+      for rested in [false,true] do
+        for ready in [false,true] do
+          IO.println (canChase home beside rested ready)
 
 def showTurns : IO Unit := do
   let flags := [false,true]
@@ -476,7 +523,7 @@ def showTurns : IO Unit := do
       let (kept,banked) := useTimber count wood false
       let (spent,updated) := useTimber count wood true
       IO.println [time,if canPlay then 1 else 0,kept,banked,spent,updated]
-  for kind in ["move","attack","capture","defeat","remove","recruit","wait"] do
+  for kind in ["move","attack","capture","defeat","chase","remove","recruit","wait"] do
     for moved in flags do
       for recruited in flags do
         IO.println (canAct kind moved recruited)
@@ -1228,6 +1275,10 @@ def main (args : List String) : IO Unit := do
     return ← Supplies.showSupplies
   if args == ["dice"] then
     return ← Dice.showRolls
+  if args == ["chase"] then
+    return ← showChases
+  if args == ["knight-places"] then
+    return ← showPlaces
   if args == ["turns"] then
     return ← showTurns
   if args == ["city"] then

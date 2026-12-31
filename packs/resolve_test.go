@@ -58,7 +58,7 @@ func TestComposition(t *testing.T) {
 	}
 	for i, id := range strings.Split(extended, ",") {
 		p := want.Packs[i]
-		if p.ID != id || p.Revision != map[string]int{"conquestor": 3, "cities-and-knights": 7, "override-example": 1}[id] || len(p.SHA256) != 64 {
+		if p.ID != id || p.Revision != map[string]int{"conquestor": 4, "cities-and-knights": 8, "override-example": 1}[id] || len(p.SHA256) != 64 {
 			t.Fatal(p)
 		}
 	}

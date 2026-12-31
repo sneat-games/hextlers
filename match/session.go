@@ -80,14 +80,26 @@ func (a answered) HouseRules() []packs.HouseRule {
 // answers and never the code.
 // specscore:implements feature/house-rules#req:shared
 func WithAnswers(combat, farm, iron bool, rules []string, shared packs.Answers) (*Session, error) {
-	rule, err := shared.Rule()
+	return openSession(combat, farm, iron, rules, shared)
+}
+
+func openSession(combat, farm, iron bool, rules []string, shared ...packs.Answers) (*Session, error) {
+	sel, err := selectPacks(combat, farm, iron, rules, shared)
 	if err != nil {
 		return nil, err
 	}
-	return openSession(combat, farm, iron, rules, rule)
+	return bind(sel, bot, bridge)
 }
 
-func openSession(combat, farm, iron bool, rules []string, shared ...packs.HouseRule) (*Session, error) {
+func selectPacks(combat, farm, iron bool, rules []string, shared []packs.Answers) (catalogue, error) {
+	var own []packs.HouseRule
+	for _, answers := range shared {
+		rule, err := answers.Rule()
+		if err != nil {
+			return nil, err
+		}
+		own = append(own, rule)
+	}
 	ids := "standard,cities-and-knights"
 	if combat {
 		ids += ",conquestor"
@@ -110,7 +122,7 @@ func openSession(combat, farm, iron bool, rules []string, shared ...packs.HouseR
 			return nil, fmt.Errorf("%q is not a house rule", id)
 		}
 	}
-	return bind(answered{sel, shared}, bot, bridge)
+	return answered{sel, own}, nil
 }
 
 func thread(limit uint64) *starlark.Thread {
@@ -129,16 +141,18 @@ type catalogue interface {
 	HouseRules() []packs.HouseRule
 }
 
-// Both audited Cities revisions use the same pending-choice encoding.
+// All audited Cities revisions use the same pending-choice encoding.
 const priorCitiesPendingLayoutDigest = "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b"
-const citiesPendingLayoutDigest = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
+const releasedCitiesPendingLayoutDigest = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
+const citiesPendingLayoutDigest = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
 
 // Only these audited price hooks read the board without writing to it.
 // Review each callback independently of any changes to the layout digest.
 const (
-	readOnlyCitiesPrices   = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
-	readOnlyStandardPrices = "7b489c43c1879691e94574c876117b6b7e694e0e931cdda21e6e3f4f48983aa0"
+	readOnlyCitiesPrices   = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
+	readOnlyStandardPrices = "9c31016b49b40dfa91e6a197b646ca09d65b8c0b815dd002015e2e65e7d9c719"
 	// The same price hooks, as released before the starting cards were a choice.
+	priorReadOnlyCitiesPrices   = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
 	priorReadOnlyStandardPrices = "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9"
 )
 
@@ -152,7 +166,8 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	dev, devOK := sel.Program("develop")
 	devDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(dev)))
 	stdDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(std)))
-	trustedPrices := devDigest == readOnlyCitiesPrices && (stdDigest == readOnlyStandardPrices || stdDigest == priorReadOnlyStandardPrices)
+	trustedPrices := devDigest == readOnlyCitiesPrices && stdDigest == readOnlyStandardPrices ||
+		devDigest == priorReadOnlyCitiesPrices && stdDigest == priorReadOnlyStandardPrices
 	// Both adapters detach their rows in the same way.
 	readerAdapter := adapterScript == bridge || adapterScript == preStartingBridge
 	duel, duelOK := sel.Program("attack")
@@ -162,7 +177,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None, "route_length": starlark.None, "map_income": mapIncome,
 		"private_road_rows":     starlark.Bool(readerAdapter && trustedPrices),
-		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest || devDigest == priorCitiesPendingLayoutDigest)}
+		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest || devDigest == releasedCitiesPendingLayoutDigest || devDigest == priorCitiesPendingLayoutDigest)}
 	// Policy and economic effects always come from the same resolved module.
 	var extras starlark.Tuple
 	for _, option := range []struct{ id, action string }{{"farm", "farm"}, {"iron-world", "iron"}} {
@@ -424,7 +439,7 @@ def scout_progress(s, seat):
     levels = s.get("levels", [[] for _ in s["score"]])
     facts.update({"context":scout_progress_context(s, seat, phase, state),
                   "walls":s.get("walls", [0] * len(s["sites"]))[:], "levels":[row[:] for row in levels],
-                  "knights":[[(kid,rank,ready.get(str(kid),False)) for kid,rank in site[2]] for site in s["sites"]],
+                  "knights":[[(kid,rank,site[1] > 0 or ready.get(str(kid),False)) for kid,rank in site[2]] for site in s["sites"]],
                   "improvePrices":[max(0,prices[level]-crane) if level < len(prices) else -1 for level in levels[seat]],
                   "crane":crane, "clinic":[row[:] for row in state.get("clinic", [])] if seat == actor else [],
                   "promoted":state.get("promoted", [])[:] if seat == actor else [],
@@ -455,7 +470,8 @@ def scout_board(s, seat):
     board = {"player":seat, "mode":s["mode"], "sites":[(site[0],site[1]) for site in s["sites"]],
             "income":income, "roads":s["roads"] if private_road_rows else [r[:] for r in s["roads"]],
             "edges":s["edges"] if private_road_rows else [e[:] for e in s["edges"]],
-            "stock":s["stock"][seat], "opening":bool(s["opening"]), "metropolisUnlocked":metropolis}
+            "stock":s["stock"][seat], "opening":bool(s["opening"]), "metropolisUnlocked":metropolis,
+            "garrisons":s["combat"] == "on"}
     if route_length != None and "route" in s:
         route = s["route"]
         board["route"] = {"holder":route["holder"], "lengths":route["lengths"][:],
