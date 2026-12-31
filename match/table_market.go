@@ -6,8 +6,8 @@ import (
 	"slices"
 )
 
-// Trade is submitted from the active player's perspective. Reply and pass
-// always act for the authenticated caller. Only accept names a partner.
+// Trade is submitted from the active player's perspective. Reply, pass and
+// propose always act for the authenticated caller. Only accept names a partner.
 type Trade struct {
 	Op                      string
 	Give, Take, Peers, Flex []int
@@ -19,6 +19,8 @@ type Trade struct {
 type Offer struct {
 	Give, Take, Peers, Flex []int
 	Replies                 map[int][][]int
+	// Proposed marks terms that the peers offered to the active player.
+	Proposed bool `json:",omitempty"`
 }
 
 // MarketView excludes the private engine revision and other players' hands.
@@ -31,6 +33,11 @@ type MarketView struct {
 	// Closed names every house rule that closes the ports now, as its ID and
 	// its reason. Everyone may see it.
 	Closed [][]string `json:",omitempty"`
+	// Supply tells how many cards of each kind the bank of a classic game has
+	// left. Three means three or more.
+	Supply []int `json:",omitempty"`
+	// Proposed counts the proposals of each seat in this turn.
+	Proposed []int `json:",omitempty"`
 }
 
 type marketState struct {
@@ -50,7 +57,7 @@ func (p *position) marketOpen() bool {
 
 func (p *position) marketFor(seat int) MarketView {
 	m := p.Market
-	v := MarketView{Ports: m.Ports, Kinds: m.Kinds, Closed: m.Closed}
+	v := MarketView{Ports: m.Ports, Kinds: m.Kinds, Closed: m.Closed, Supply: m.Supply, Proposed: m.Proposed}
 	if !p.marketOpen() {
 		return v
 	}
@@ -62,6 +69,10 @@ func (p *position) marketFor(seat int) MarketView {
 		o.Replies = map[int][][]int{}
 		if answer, ok := m.Offer.Replies[seat]; ok {
 			o.Replies[seat] = answer
+			if o.Proposed {
+				// The terms on top can belong to another proposer.
+				o.Give, o.Take = answer[0], answer[1]
+			}
 		}
 		v.Offer = &o
 	}
@@ -86,7 +97,7 @@ var errTrade = errors.New("trade unavailable")
 // the rules. The host must serialize and reject stale requests before calling.
 func (t *Table) Trade(seat int, c Trade) error {
 	p := &t.pos
-	responder := c.Op == "pass" || c.Op == "reply"
+	responder := c.Op == "pass" || c.Op == "reply" || c.Op == "propose"
 	if seat < 1 || seat >= len(p.Bank) || (seat == p.P) == responder ||
 		len(c.Give) > 9 || len(c.Take) > 9 || len(c.Peers) > 3 || len(c.Flex) > 2 ||
 		(c.Peer != 0 && c.Op != "accept") || (c.Op != "offer" && (c.Peers != nil || c.Flex != nil)) ||
@@ -103,7 +114,7 @@ func (t *Table) Trade(seat int, c Trade) error {
 				args = append(args, c.Flex)
 			}
 		}
-	case "reply":
+	case "reply", "propose":
 		args = append(args, seat, c.Give, c.Take)
 	case "pass":
 		args = append(args, seat)

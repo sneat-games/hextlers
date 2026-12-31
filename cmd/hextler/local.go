@@ -27,6 +27,9 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	mode := f.String("mode", "standard", "standard or expansion")
 	goal := f.Int("goal", 0, "points to win (4–30, zero for preset)")
 	starting := f.String("starting-cards", "second", "second (tiles at the second building), each (1 of each resource), both or none")
+	bonus := f.Bool("bonus-cards", false, "free cards for the active player on every roll except seven")
+	board := f.String("island", "shuffled", "shuffled, intro (introductory island) or homes (with homes, Standard only)")
+	first := f.Int("first", 0, "seat that starts (zero draws one)")
 	var address, botPath string
 	var dirs []string
 	var seed uint64
@@ -58,9 +61,12 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	badSeats := *seats < 2 || *seats > 4 || command == "serve" && (humans < 1 || humans > *seats)
 	badLimit := command != "serve" && (limit < 1 || limit > 100000)
 	cards, known := map[string]match.StartingCards{
-		"second": match.SecondBuilding, "each": match.EachResource, "both": match.BothStartingCards, "none": match.NoStartingCards,
+		"second": match.SecondBuilding, "each": match.EachResource, "none": match.NoStartingCards, "both": match.BothNamed,
 	}[*starting]
-	if f.NArg() != 0 || badSeats || badLimit || !known {
+	island, found := map[string]match.Island{
+		"shuffled": match.ShuffledIsland, "intro": match.IntroductoryIsland, "homes": match.IntroductoryHomes,
+	}[*board]
+	if f.NArg() != 0 || badSeats || badLimit || !known || !found {
 		return fmt.Errorf("check %s -help for valid arguments", command)
 	}
 	if *goal == 0 {
@@ -97,7 +103,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		// Rules counts what each house rule did, with one number for each seat.
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
-	options := match.TableOptions{StartingCards: cards}
+	options := match.TableOptions{StartingCards: cards, Classic: true, BonusCards: *bonus, Island: island, First: *first}
 	if botPath != "" {
 		strategy, err := os.ReadFile(botPath)
 		if err != nil {
@@ -129,6 +135,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	}
 	scanner := bufio.NewScanner(in)
 	told := 0
+	_, _ = fmt.Fprintf(out, "Seat %d starts.\n", table.View(0).First)
 	for result.Decisions < limit && table.View(0).Won == 0 {
 		seat := table.Awaiting(1)
 		if seat == 0 {
@@ -137,7 +144,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		if seat == 1 {
 			err = prompt(table, scanner, out)
 		} else {
-			err = table.ScoutTrade(seat)
+			err = table.PlayScout(seat, true)
 		}
 		if err != nil {
 			return fmt.Errorf("decision %d: %w", result.Decisions+1, err)
@@ -203,7 +210,7 @@ func prompt(table *match.Table, scanner *bufio.Scanner, out io.Writer) error {
 				_, _ = fmt.Fprintf(out, "%d %s\n", i, site)
 			}
 		case "scout":
-			return table.ScoutTrade(1)
+			return table.PlayScout(1, true)
 		case "quit":
 			return errors.New("game abandoned")
 		default:

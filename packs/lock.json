@@ -1,22 +1,22 @@
 {
   "cities-and-knights": {
-    "commit": "c30143fce6d17ab2f5e7f086fc7b42ea3bb79063",
+    "commit": "f87e3b6e20a73eba34a9ef23a4d67ba6dde68dfa",
     "repository": "sneat-games/hextlers-ext-cities-and-knights",
     "sha256": {
-      "pack/Develop.lean": "09b3c3630cfe535b97576b5a093fec214d6728aeef0cf6443759d9aea8dc4a5b",
-      "pack/develop.star": "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392",
-      "pack/manifest.json": "3dc53d8970ad9c659cdf2dd3a3ba8fb2630c0f835f1ffddcacf16bc722889d2a",
-      "spec/features/cities-and-knights/README.md": "cd6f3fa1828b10eb35b18dbe28f9dc9cd3ab8debbe77723d4549ec90ecbbe28c"
+      "pack/Develop.lean": "428518b9f91bf9b39bdaba2e4dc7795a44226cafb5759bc9536830785b28d2f2",
+      "pack/develop.star": "e2dea1d18dc73ebed0602efb604f0176cc14828edfd28f699b70a86d79127029",
+      "pack/manifest.json": "368c2281ee572aff876fcf5532c8ec2fd6aa024cba47fbf3e19553c2e9fb8d4a",
+      "spec/features/cities-and-knights/README.md": "1c7e9cb19de4dd51b9f992f08df4fdbb01855a4967991d9f071a16df4bd620ec"
     }
   },
   "conquestor": {
-    "commit": "bd36ea1b110b11cf4e0a930975fa657c5818fec5",
+    "commit": "7ab12152280565105b7cfe22b66eb15eaa59bba4",
     "repository": "sneat-games/hextlers-ext-conquestor",
     "sha256": {
       "pack/Attack.lean": "4bafa14868ee39e68e774c547440bfe67b0fea37e48737da348935933b4fe1f8",
       "pack/attack.star": "d1d3cb4ac3191d01e4f156e28a31e2abb2413c29ae75d2d237dc3db31d7ac574",
       "pack/manifest.json": "2a0e8c667c5aa68018d13fbafca025865b363d4df7badbac03518bc423c2eecf",
-      "spec/features/conquestor-attack/README.md": "2963aa949f5d1bf343dc0a823d690bf5f390a9a7c5f8e929212464405fdbaab8"
+      "spec/features/conquestor-attack/README.md": "355964b9106625ad346cf3f01e8e1ac1db1ed224d35c051b9e83374698eacd77"
     }
   },
   "farm": {
@@ -40,23 +40,23 @@
     }
   },
   "scout": {
-    "commit": "266813c11ac5e0358dc1a2e6adcb104111ac432c",
+    "commit": "8bbc6c38a2d43ddb522425389b8059d3dc9652aa",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
-      "pack/Choose.lean": "51e3c0e6ecd71164d28dc53c1e34cab44d74b756d2b4fb00e01074d380ce1973",
-      "pack/choose.star": "0a18981aacd53e6d54a850e77b3ed874e73cfa1117e3b6f00c2364eb29456ab9",
-      "pack/manifest.json": "63a4fe3ed3572a70ec9a164591b8a17d62345cae261ba18910c3dee280b320cc",
-      "spec/features/scout/README.md": "a84db47348e9a6f927e79655b3438c007e2fb2157b223128df330f07ecfa33a7"
+      "pack/Choose.lean": "cb33d5095cc06108e00bceaf338042484ad7c1bf31140c002bd5756d44f3e3d5",
+      "pack/choose.star": "fa7c8083f5e77f91d46a7f20ea7b2f83127feef61146a69648eae0db4c3422c3",
+      "pack/manifest.json": "b979378af6f18cc792476fd272eb07bc1915c1b8937582512c934ecf17bc1ecc",
+      "spec/features/scout/README.md": "527bcf9db947e165af5b99fc5156781ca4041dbe1873a46335829ba705870d9a"
     }
   },
   "standard": {
-    "commit": "ac7a73435a9224f8104aef4a8713e9c15057e110",
+    "commit": "3f02f845e52075ab0e24f5c5f45ad5f10d15d8b4",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
-      "pack/Standard.lean": "9f6ce923c0a4581c35459c81daac6660bed4cb51a4acecd9f5fcdbe38526e0e9",
-      "pack/manifest.json": "a7a6c936cd5592fe4223f5a9ff78295aeb8574cd6c389f9e14b016063ae79d03",
-      "pack/standard.star": "9c31016b49b40dfa91e6a197b646ca09d65b8c0b815dd002015e2e65e7d9c719",
-      "spec/features/local-match/README.md": "195bf8c164d778e38f4adcd2a9eff51ecb8bf6bc5a59bb250b56032641add44c"
+      "pack/Standard.lean": "7517498d59a60c27224627b476a08783a62ffe736f16081ab879362316dd6d26",
+      "pack/manifest.json": "fe183ec7c4d88259f88b2f8124b2d5cec0d061215a403fe1715d00e91c054a1f",
+      "pack/standard.star": "5c1d13d9cb0d20e34e65f6cd6d3370b0d2acd572aa27a329a3771adf785d4033",
+      "spec/features/local-match/README.md": "2976bd2a31e907092fa323387183d4110ed9d79a81d0377b81fc48ebda0220fb"
     }
   },
   "storm-ports": {

@@ -36,17 +36,21 @@ func PreStartingStandardBundle() StandardBundle {
 // earlierRules replaces every rule source that changed since that release.
 // Farm, Iron World and the house rules have not changed. Freeze their sources
 // here too before they do.
-type earlierRules struct{ catalogue }
+type earlierRules struct {
+	catalogue
+	bundle StandardBundle
+	attack string
+}
 
 func (e earlierRules) Program(action string) (string, string) {
 	source, accept := e.catalogue.Program(action)
 	switch action {
 	case "standard":
-		return preStartingStandard, accept
+		return e.bundle.Standard, accept
 	case "develop":
-		return preStartingDevelopment, accept
+		return e.bundle.Development, accept
 	case "attack":
-		return preStartingAttack, accept
+		return e.attack, accept
 	}
 	return source, accept
 }
@@ -56,19 +60,23 @@ func (e earlierRules) Module(name string) string {
 	if e.catalogue.Module(name) == "" {
 		return ""
 	}
-	return preStartingAttack
+	return e.attack
 }
 
-func (earlierRules) CardPolicyManifest(string) string { return preStartingCards }
+func (e earlierRules) CardPolicyManifest(string) string { return e.bundle.DevelopmentManifest }
 
 // Earlier opens a local game with the rules, the adapter and the Scout of that
 // release. A saved game or a replay records menu positions, so it continues
 // only under the rules it started with.
 // specscore:implements feature/free-play#req:earlier-rules
 func Earlier(combat, farm, iron bool, rules []string, shared ...packs.Answers) (*Session, error) {
+	return openEarlier(PreStartingStandardBundle(), preStartingAttack, combat, farm, iron, rules, shared)
+}
+
+func openEarlier(bundle StandardBundle, attack string, combat, farm, iron bool, rules []string, shared []packs.Answers) (*Session, error) {
 	sel, err := selectPacks(combat, farm, iron, rules, shared)
 	if err != nil {
 		return nil, err
 	}
-	return bind(earlierRules{sel}, preStartingScout, preStartingBridge)
+	return bind(earlierRules{sel, bundle, attack}, bundle.Scout, bundle.Bridge)
 }

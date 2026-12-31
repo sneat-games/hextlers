@@ -144,13 +144,17 @@ type catalogue interface {
 // All audited Cities revisions use the same pending-choice encoding.
 const priorCitiesPendingLayoutDigest = "a878be7dbf58ebd65bee6d8bc8764373665b3002822d1e198621e52d2f2c247b"
 const releasedCitiesPendingLayoutDigest = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
-const citiesPendingLayoutDigest = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
+const preClassicCitiesPendingLayoutDigest = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
+const citiesPendingLayoutDigest = "e2dea1d18dc73ebed0602efb604f0176cc14828edfd28f699b70a86d79127029"
 
 // Only these audited price hooks read the board without writing to it.
 // Review each callback independently of any changes to the layout digest.
 const (
-	readOnlyCitiesPrices   = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
-	readOnlyStandardPrices = "9c31016b49b40dfa91e6a197b646ca09d65b8c0b815dd002015e2e65e7d9c719"
+	readOnlyCitiesPrices   = "e2dea1d18dc73ebed0602efb604f0176cc14828edfd28f699b70a86d79127029"
+	readOnlyStandardPrices = "5c1d13d9cb0d20e34e65f6cd6d3370b0d2acd572aa27a329a3771adf785d4033"
+	// The same price hooks, before new games named the classic rules.
+	preClassicReadOnlyCitiesPrices   = "5bd07a3b43a3af14130e344da35a2c639d142e1cd68dc5e24d56af0a627de392"
+	preClassicReadOnlyStandardPrices = "9c31016b49b40dfa91e6a197b646ca09d65b8c0b815dd002015e2e65e7d9c719"
 	// The same price hooks, as released before the starting cards were a choice.
 	priorReadOnlyCitiesPrices   = "252e5868f2cfa9531668823014fac4627e58ea9664090b072dec06b9587b0a4f"
 	priorReadOnlyStandardPrices = "1682e5797f429d76ad2c9c3cb89a2ae41c0e8c98c4dfd97265e1515d4a19c2a9"
@@ -167,9 +171,10 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	devDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(dev)))
 	stdDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(std)))
 	trustedPrices := devDigest == readOnlyCitiesPrices && stdDigest == readOnlyStandardPrices ||
+		devDigest == preClassicReadOnlyCitiesPrices && stdDigest == preClassicReadOnlyStandardPrices ||
 		devDigest == priorReadOnlyCitiesPrices && stdDigest == priorReadOnlyStandardPrices
-	// Both adapters detach their rows in the same way.
-	readerAdapter := adapterScript == bridge || adapterScript == preStartingBridge
+	// These adapters detach their rows in the same way.
+	readerAdapter := adapterScript == bridge || adapterScript == preClassicBridge || adapterScript == preStartingBridge
 	duel, duelOK := sel.Program("attack")
 	combat := sel.Module("conquestor/attack.star")
 	globals := starlark.StringDict{"enumerate": moduleGlobals["enumerate"], "json": sj.Module, "attack": starlark.None, "campaign": starlark.None, "resolve": starlark.None,
@@ -177,7 +182,7 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 		"city_progress": starlark.None, "guarded_city_progress": starlark.None, "bound_city_progress": starlark.None,
 		"progress_pips": starlark.None, "route_length": starlark.None, "map_income": mapIncome,
 		"private_road_rows":     starlark.Bool(readerAdapter && trustedPrices),
-		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest || devDigest == releasedCitiesPendingLayoutDigest || devDigest == priorCitiesPendingLayoutDigest)}
+		"cities_pending_layout": starlark.Bool(devDigest == citiesPendingLayoutDigest || devDigest == preClassicCitiesPendingLayoutDigest || devDigest == releasedCitiesPendingLayoutDigest || devDigest == priorCitiesPendingLayoutDigest)}
 	// Policy and economic effects always come from the same resolved module.
 	var extras starlark.Tuple
 	for _, option := range []struct{ id, action string }{{"farm", "farm"}, {"iron-world", "iron"}} {
@@ -299,7 +304,8 @@ func bindAdapter(sel catalogue, strategy, adapterScript string, allowNative bool
 	// can write to arbitrary scratch fields. Only share board inputs when
 	// the adapter and the two callbacks that can receive the board are readers.
 	session.readBoard = readerAdapter && (!session.progress || trustedPrices)
-	session.development = session.robber && developmentTurns && ((strategy == bot && adapterScript == bridge) ||
+	session.development = session.robber && developmentTurns && ((adapterScript == bridge && supportsDevelopmentScout(globals["choose"])) ||
+		(strategy == preClassicScout && adapterScript == preClassicBridge && std == preClassicStandard && dev == preClassicDevelopment) ||
 		(strategy == preStartingScout && adapterScript == preStartingBridge && std == preStartingStandard && dev == preStartingDevelopment) ||
 		(strategy == preAllocationScout && adapterScript == preAllocationBridge && std == preAllocationStandard && dev == preDealtDevelopment))
 	if session.progress {
@@ -327,14 +333,30 @@ func positionalHook(fn *starlark.Function, arity int) bool {
 // player's new menu kinds and the dedicated response convention using synthetic
 // inputs before advertising the combined profile.
 func supportsProgressScout(choose starlark.Value) bool {
-	for _, probe := range []struct {
-		move    []starlark.Value
-		pending bool
-	}{
+	return answersProbes(choose, []botProbe{
 		{[]starlark.Value{starlark.String("progress-play"), starlark.String("probe-card")}, false},
 		{[]starlark.Value{starlark.String("activate"), starlark.MakeInt(2), starlark.MakeInt(1)}, false},
 		{[]starlark.Value{starlark.String("progress-pass")}, true},
-	} {
+	})
+}
+
+// A custom bot also gets the development cards of Standard if it can answer
+// their menus.
+func supportsDevelopmentScout(choose starlark.Value) bool {
+	return answersProbes(choose, []botProbe{
+		{[]starlark.Value{starlark.String("development-buy")}, false},
+		{[]starlark.Value{starlark.String("development-play"), starlark.String("patrol")}, false},
+		{[]starlark.Value{starlark.String("development-resource"), starlark.MakeInt(4)}, true},
+	})
+}
+
+type botProbe struct {
+	move    []starlark.Value
+	pending bool
+}
+
+func answersProbes(choose starlark.Value, probes []botProbe) bool {
+	for _, probe := range probes {
 		menu := starlark.NewList([]starlark.Value{starlark.NewList(probe.move)})
 		menu.Freeze()
 		level := starlark.MakeInt(2)
@@ -434,7 +456,8 @@ def scout_progress(s, seat):
         return facts
     state = s.get("progress", {})
     ready = state.get("active", {})
-    crane = state.get("crane", 0) if seat == actor else 0
+    # A second copy waits for the next improvement.
+    crane = min(1, state.get("crane", 0)) if seat == actor else 0
     prices = s.get("cityRules", {}).get("price", [])
     levels = s.get("levels", [[] for _ in s["score"]])
     facts.update({"context":scout_progress_context(s, seat, phase, state),
@@ -446,6 +469,8 @@ def scout_progress(s, seat):
                   "fleet":state.get("fleet", [])[:] if seat == actor else [],
                   "merchant":s.get("merchant",-1), "merchantSeat":s.get("merchantSeat",0),
                   "barbarians":s.get("barbarians",0), "cards":s.get("cards",[])[:]})
+    if "metropolises" in s:
+        facts["metropolises"] = s["metropolises"][:]
     return facts
 
 def scout_income(s):
@@ -472,6 +497,14 @@ def scout_board(s, seat):
             "edges":s["edges"] if private_road_rows else [e[:] for e in s["edges"]],
             "stock":s["stock"][seat], "opening":bool(s["opening"]), "metropolisUnlocked":metropolis,
             "garrisons":s["combat"] == "on"}
+    if s.get("classic"):
+        board["classic"] = True
+        # The free cards of the roller, by the state and not by the version.
+        board["bonusCards"] = bool(s.get("bonusCards"))
+        board["lostCities"] = s.get("lostCities", [])[:]
+        if "development" in s:
+            # Everyone sees how many cards are left, not which.
+            board["deck"] = len(s["development"]["pile"])
     if route_length != None and "route" in s:
         route = s["route"]
         board["route"] = {"holder":route["holder"], "lengths":route["lengths"][:],

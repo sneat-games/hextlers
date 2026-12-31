@@ -30,14 +30,16 @@ func TestEarlierRulesReplayReleasedGames(t *testing.T) {
 		{"standard", "farm,storm-ports", 4, 8, "532 b041c59e44e5720981b338c57e8a816f1a1824dae0fa6a10f6f5221d1f87d00e"},
 	} {
 		t.Run(strings.Trim(tc.mode+","+tc.packs, ","), func(t *testing.T) {
-			if got := releasedGame(t, tc.mode, tc.packs, tc.seats, tc.seed); got != tc.digest {
+			if got := releasedGame(t, Earlier, tc.mode, tc.packs, tc.seats, tc.seed); got != tc.digest {
 				t.Fatalf("%q, want %q", got, tc.digest)
 			}
 		})
 	}
 }
 
-func releasedGame(t *testing.T, mode, extra string, seats int, seed byte) string {
+type openRules func(combat, farm, iron bool, rules []string, shared ...packs.Answers) (*Session, error)
+
+func releasedGame(t *testing.T, open openRules, mode, extra string, seats int, seed byte) string {
 	t.Helper()
 	has := func(id string) bool { return strings.Contains(extra, id) }
 	sel, err := packs.Compose(strings.Trim("standard,cities-and-knights,"+extra, ","))
@@ -48,7 +50,7 @@ func releasedGame(t *testing.T, mode, extra string, seats int, seed byte) string
 	if has("storm-ports") {
 		rules = []string{"storm-ports"}
 	}
-	session, err := Earlier(has("conquestor"), has("farm"), has("iron-world"), rules)
+	session, err := open(has("conquestor"), has("farm"), has("iron-world"), rules)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func releasedGame(t *testing.T, mode, extra string, seats int, seed byte) string
 	if mode == "expansion" {
 		goal = 13
 	}
-	table, err := startTable(sel, mode, seats, goal, [32]byte{seed}, *session, BothStartingCards)
+	table, err := startTable(sel, mode, seats, goal, [32]byte{seed}, *session, TableOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

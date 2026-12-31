@@ -67,11 +67,11 @@ Both presets have four forests, four pastures, four grain fields, three brick hi
 
 ### AC: knights
 
-**Given** whole games between bots with and without Conquestor, **when** checking the board after every action, **then** a knight appears only at a corner outside, no home holds a knight without Conquestor, and with it no knight enters a full home. Knights disappear only through a battle or a card. **When** a knight chases the robber, **then** only its readiness changes until the player chooses the new tile, and the same turn goes on after the theft.
+**Given** whole games between bots with and without Conquestor, **when** checking the board after every action, **then** a knight appears only at a corner outside, no home holds a knight without Conquestor, and with it no knight enters a full home. Knights disappear only through a battle, a card or a displacement that leaves no free corner. **When** a knight chases the robber, **then** only its readiness changes until the player chooses the new tile, and the same turn goes on after the theft.
 
 ### AC: earlier-rules
 
-**Given** eight whole games recorded by the previous release, with every rule pack among them, **when** replaying them under its rules, **then** every decision and every complete state is the same.
+**Given** eight whole games recorded by each of the two previous releases, with every rule pack among them, **when** replaying them under their rules, **then** every decision and every complete state is the same.
 
 ### AC: privacy
 

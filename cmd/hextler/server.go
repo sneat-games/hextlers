@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -62,6 +63,13 @@ func (r *room) join(code, nonce string) (int, string) {
 	seat, token := len(r.seats)+1, rand.Text()
 	r.tickets[string(key)] = token
 	r.seats["Bearer "+token] = seat
+	if len(r.seats) == r.humans {
+		// The table waits for its people. Now the first seat gets its time, also
+		// when a bot starts or the homes stand already.
+		before := r.actor()
+		before.Opening = 1
+		r.deadline = nextDeadline(before, r.actor(), r.humans, time.Time{}, time.Now())
+	}
 	r.publish()
 	return seat, token
 }
@@ -72,7 +80,7 @@ func (r *room) advance(choice int, scout bool) {
 	before := r.actor()
 	var err error
 	if scout {
-		err = r.game.Scout()
+		err = r.game.PlayScout(before.P, false)
 	} else {
 		err = r.game.Step(choice)
 	}
@@ -109,7 +117,7 @@ func (r *room) tick(now time.Time) {
 	if !now.Before(r.deadline) {
 		r.advance(0, r.actor().P > r.humans)
 	} else if seat := r.game.Awaiting(r.humans + 1); seat != 0 && !now.Before(r.replyAt) {
-		r.failed = r.game.ScoutTrade(seat) != nil
+		r.failed = r.game.PlayScout(seat, true) != nil
 		r.replyAt = time.Now().Add(time.Second)
 		r.publish()
 	}
@@ -122,6 +130,9 @@ func (r *room) ready(revision int) bool {
 func (r *room) trade(seat, revision int, c match.Trade) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Partners of a classic game can deal again and again. Only the first deal
+	// with each of them in a turn earns time.
+	again := c.Op == "accept" && slices.Contains(r.actor().Market.Used, c.Peer)
 	if !r.ready(revision) || r.game.Trade(seat, c) != nil {
 		return false
 	}
@@ -129,7 +140,9 @@ func (r *room) trade(seat, revision int, c match.Trade) bool {
 	case "offer":
 		r.replyAt = time.Now().Add(time.Second)
 	case "bank", "accept":
-		r.deadline = r.deadline.Add(time.Duration(r.actor().Clock.Bonus) * time.Second)
+		if !again {
+			r.deadline = r.deadline.Add(time.Duration(r.actor().Clock.Bonus) * time.Second)
+		}
 	}
 	r.publish()
 	return true

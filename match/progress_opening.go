@@ -3,11 +3,12 @@ package match
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 )
 
 // maxStartBytes holds three decks, a dealt island with its nine ports and the
-// choice of starting cards.
-const maxStartBytes = 544
+// start options.
+const maxStartBytes = 1024
 
 // StartLive is the local player entry point. Run still accepts historical
 // openings for callers replaying the exact committed artifacts.
@@ -16,7 +17,7 @@ func (s *Session) StartLive(data string) (string, error) {
 	if len(data) > maxStartBytes || json.Unmarshal([]byte(data), &args) != nil {
 		return "", errors.New("invalid local match opening")
 	}
-	// The optional eighth argument names the starting cards.
+	// The optional eighth argument holds the start options.
 	complete := len(args) == 7 || len(args) == 8
 	if len(args) >= 4 {
 		var mode, placement string
@@ -46,7 +47,7 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 	if len(args) < 7 {
 		return true
 	}
-	if len(args) == 8 && !matchesStartingCards(args[7], committed) {
+	if len(args) == 8 && !matchesOptions(args[7], committed) {
 		return false
 	}
 
@@ -84,11 +85,19 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 	return true
 }
 
-// The state repeats the choice, so that every view of a game can name its rule.
-func matchesStartingCards(raw json.RawMessage, committed string) bool {
-	var option, state struct{ StartingCards string }
+// The state repeats these options, so that every view of a game can name its rules.
+func matchesOptions(raw json.RawMessage, committed string) bool {
+	var option, state struct {
+		StartingCards string
+		Classic       bool
+		BonusCards    bool
+		First         int
+		IronPort      *int
+	}
+	var turn struct{ P int }
 	return json.Unmarshal(raw, &option) == nil && json.Unmarshal([]byte(committed), &state) == nil &&
-		option.StartingCards != "" && option.StartingCards == state.StartingCards
+		json.Unmarshal([]byte(committed), &turn) == nil && option.StartingCards != "" && reflect.DeepEqual(option, state) &&
+		turn.P == max(1, option.First)
 }
 
 func developmentProfile(raw json.RawMessage) bool {
