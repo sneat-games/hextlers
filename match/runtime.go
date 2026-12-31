@@ -302,7 +302,7 @@ func (s *Session) Run(op, data string) (string, error) {
 
 func (s *Session) run(op, data string, wire bool) (string, error) {
 	maxArgBytes := maxRuleArgBytes
-	if op == "start" && (s.progress || s.development) {
+	if op == "start" && (s.progress || s.development || s.robber) {
 		maxArgBytes = maxStartBytes
 	}
 	if len(data) > maxArgBytes {

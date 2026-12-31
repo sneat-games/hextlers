@@ -5,8 +5,9 @@ import (
 	"errors"
 )
 
-// maxStartBytes holds three decks and a dealt island with its nine ports.
-const maxStartBytes = 512
+// maxStartBytes holds three decks, a dealt island with its nine ports and the
+// choice of starting cards.
+const maxStartBytes = 544
 
 // StartLive is the local player entry point. Run still accepts historical
 // openings for callers replaying the exact committed artifacts.
@@ -15,6 +16,8 @@ func (s *Session) StartLive(data string) (string, error) {
 	if len(data) > maxStartBytes || json.Unmarshal([]byte(data), &args) != nil {
 		return "", errors.New("invalid local match opening")
 	}
+	// The optional eighth argument names the starting cards.
+	complete := len(args) == 7 || len(args) == 8
 	if len(args) >= 4 {
 		var mode, placement string
 		if json.Unmarshal(args[0], &mode) != nil || json.Unmarshal(args[3], &placement) != nil {
@@ -22,11 +25,11 @@ func (s *Session) StartLive(data string) (string, error) {
 		}
 		if mode == "standard" && placement == "place" && s.robber {
 			var profile string
-			if len(args) != 7 || ((json.Unmarshal(args[6], &profile) != nil || profile != "robber") && (!s.development || !developmentProfile(args[6]))) {
+			if !complete || ((json.Unmarshal(args[6], &profile) != nil || profile != "robber") && (!s.development || !developmentProfile(args[6]))) {
 				return "", errors.New("placed Standard needs the robber profile")
 			}
 		}
-		if mode == "expansion" && placement == "place" && (len(args) != 7 || !s.progress) {
+		if mode == "expansion" && placement == "place" && (!complete || !s.progress) {
 			return "", errors.New("placed Guilds & Knights needs compatible progress rules")
 		}
 	}
@@ -40,8 +43,11 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 	if json.Unmarshal([]byte(data), &args) != nil {
 		return false
 	}
-	if len(args) != 7 {
+	if len(args) < 7 {
 		return true
+	}
+	if len(args) == 8 && !matchesStartingCards(args[7], committed) {
+		return false
 	}
 
 	var profile string
@@ -76,6 +82,13 @@ func (s Session) matchesProgressOpening(data, committed string) bool {
 		}
 	}
 	return true
+}
+
+// The state repeats the choice, so that every view of a game can name its rule.
+func matchesStartingCards(raw json.RawMessage, committed string) bool {
+	var option, state struct{ StartingCards string }
+	return json.Unmarshal(raw, &option) == nil && json.Unmarshal([]byte(committed), &state) == nil &&
+		option.StartingCards != "" && option.StartingCards == state.StartingCards
 }
 
 func developmentProfile(raw json.RawMessage) bool {

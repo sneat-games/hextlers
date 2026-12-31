@@ -26,6 +26,7 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	seats := f.Int("seats", 2, "total seats (2–4)")
 	mode := f.String("mode", "standard", "standard or expansion")
 	goal := f.Int("goal", 0, "points to win (4–30, zero for preset)")
+	starting := f.String("starting-cards", "second", "second (tiles at the second building), each (1 of each resource), both or none")
 	var address, botPath string
 	var dirs []string
 	var seed uint64
@@ -56,7 +57,10 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	}
 	badSeats := *seats < 2 || *seats > 4 || command == "serve" && (humans < 1 || humans > *seats)
 	badLimit := command != "serve" && (limit < 1 || limit > 100000)
-	if f.NArg() != 0 || badSeats || badLimit {
+	cards, known := map[string]match.StartingCards{
+		"second": match.SecondBuilding, "each": match.EachResource, "both": match.BothStartingCards, "none": match.NoStartingCards,
+	}[*starting]
+	if f.NArg() != 0 || badSeats || badLimit || !known {
 		return fmt.Errorf("check %s -help for valid arguments", command)
 	}
 	if *goal == 0 {
@@ -93,16 +97,18 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		// Rules counts what each house rule did, with one number for each seat.
 		Rules []match.RuleStat `json:",omitempty"`
 	}{Seed: seed, Limit: limit, Packs: selection.Describe().Packs, Validation: validation}
-	var table *match.Table
-	if botPath == "" {
-		table, err = match.OpenTable(selection, *mode, *seats, *goal, entropy)
-	} else {
-		strategy, readErr := os.ReadFile(botPath)
-		if readErr != nil {
-			return readErr
+	options := match.TableOptions{StartingCards: cards}
+	if botPath != "" {
+		strategy, err := os.ReadFile(botPath)
+		if err != nil {
+			return err
 		}
-		table, err = match.OpenTableWithBot(selection, *mode, *seats, *goal, entropy, string(strategy))
+		if len(strategy) == 0 {
+			return fmt.Errorf("empty bot file %s", botPath)
+		}
+		options.Strategy = string(strategy)
 	}
+	table, err := match.OpenTableWith(selection, *mode, *seats, *goal, entropy, options)
 	if err != nil {
 		return err
 	}

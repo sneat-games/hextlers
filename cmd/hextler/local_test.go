@@ -13,7 +13,7 @@ import (
 )
 
 func TestLocalCommands(t *testing.T) {
-	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "simulate extra", "simulate -peer-trades -mode unknown", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
+	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "play -starting-cards Second", "simulate extra", "simulate -peer-trades -mode unknown", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
 		if err := run(strings.Fields(args), io.Discard); err == nil {
 			t.Error("accepted", args)
 		}
@@ -110,6 +110,7 @@ def trade(view, level, risk, aggression):
 	}
 	for _, args := range [][]string{
 		{"simulate", "-bot", path + ".missing"},
+		{"simulate", "-bot", os.DevNull},
 		{"simulate", "-bot", "../../README.md"},
 	} {
 		if err := run(args, io.Discard); err == nil {

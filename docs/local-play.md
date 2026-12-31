@@ -9,7 +9,7 @@ go build -o ./hextler ./cmd/hextler
 
 You are seat one. The other seats use Scout. Enter the number beside a move, starting at zero. Type `trade` followed by a JSON command [as shown below](#trading), `board` to see terrain, numbered corners, occupants and roads, `scout` for one assisted decision, or `quit` to abandon the game. A roll or a hidden draw happens automatically. A menu starting with `wait` lets you finish the current phase. Terminal play has no wall clock. When a Scout invites you to trade, the game displays the offer and waits for your reply. You can inspect the board before responding.
 
-Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knights, 13 points). Each accepts 2–4 total seats and a custom goal of 4–30. For terminal play and simulation the seed defaults to 1. The default limit is 2,000 decisions. Supply `-limit` from 1 through 100,000 to change it. The final JSON line gives the seed, selected pack fingerprints, decisions, limit, scores and winner. A winner of zero means the limit was reached. Seat arrays reserve index zero.
+Choose `-mode standard` (default, 10 points) or `-mode expansion` (Guilds & Knights, 13 points). Each accepts 2–4 total seats and a custom goal of 4–30. For terminal play and simulation the seed defaults to 1. The default limit is 2,000 decisions. Supply `-limit` from 1 through 100,000 to change it. `-starting-cards` chooses the [starting cards](../spec/features/local-match/README.md#req-starting-cards): `second` (default) for the tiles at your second building, `each` for 1 of each resource, `both` or `none`. Use `both` to reproduce a Standard game from an earlier version. The knights of Guilds & Knights and Conquestor have changed, so those games play differently. The final JSON line gives the seed, selected pack fingerprints, decisions, limit, scores and winner. A winner of zero means the limit was reached. Seat arrays reserve index zero.
 
 ## Simulate four Scouts
 
@@ -29,7 +29,7 @@ The simulation runs each available bot decision immediately. It visits unanswere
 
 Use a trusted Starlark source file. Each bot provides `choose(menu, level, risk, aggression, pending=False, board=None)` and `trade(view, level, risk, aggression)`. `choose` returns an index into the legal menu. `trade` returns a [market command](../spec/features/local-match/README.md#req-market), or `None` for an active seat to choose from the ordinary menu when no offer is pending. An invited bot can reply or pass. See [Scout's strategy](../match/scout/choose.star) for the visible facts and command format.
 
-A four-argument `choose` can play the compatible Standard profile. For the robber and Guilds & Knights progress profiles, the strategy must also handle their response menus. Go callers can combine a local bot and a rule selection using `match.OpenTableWithBot`.
+A four-argument `choose` can play the compatible Standard profile. For the robber and Guilds & Knights progress profiles, the strategy must also handle their response menus. Go callers can combine a local bot and a rule selection using `match.OpenTableWithBot`. `match.OpenTableWith` also takes the starting cards. With a four-argument bot, Standard always starts with both kinds of starting cards.
 
 ## Play with your own rule
 

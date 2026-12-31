@@ -85,7 +85,7 @@ An outstanding trade does not force the bot to keep trading. On the next eligibl
 
 **Given** a custom strategy with Farm and Storm Ports, **when** the same seeded game runs through the shared runtime and the JSON reference runner, **then** decisions, committed positions, draws, trades and rule events agree after each action in both trading modes. Full player views expose the same menu, market restrictions and rule statistics. Unsupported or cyclic values fail without changing the last committed position or random stream.
 
-**Given** four trading bots playing Guilds & Knights with seeds 5 through 8, **when** the runtime reuses board data, **then** the ordered decisions match the original transcripts. A promoted knight changes its own site while unchanged rows remain shared. Editing a trade view, replacing a row or advancing a concurrent fork cannot change an earlier position or a sibling game.
+**Given** four trading bots playing Guilds & Knights with seeds 5 through 8, **when** the runtime reuses board data, **then** the ordered decisions match the recorded transcripts of the previous release and of the current one. A promoted knight changes its own site while unchanged rows remain shared. Editing a trade view, replacing a row or advancing a concurrent fork cannot change an earlier position or a sibling game.
 
 ### AC: map-projection
 

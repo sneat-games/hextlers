@@ -31,6 +31,7 @@ func (t *Table) readNative() error {
 	p.Walls, p.Guilds = r.ints(field(state, "walls")), r.ints(field(state, "guilds"))
 	p.Terrain, p.Coords, p.Tiles = r.rows(field(state, "terrain")), r.rows(field(state, "coords")), r.rows(field(state, "tiles"))
 	p.Edges, p.Roads, p.Levels = r.rows(field(state, "edges")), r.rows(field(state, "roads")), r.rows(field(state, "levels"))
+	p.StartingCards = StartingCards(r.string(field(state, "startingCards")))
 	if route := r.dict(field(state, "route")); route != nil {
 		p.Route = &RouteAward{
 			Holder: r.int(field(route, "holder")), Lengths: r.ints(field(route, "lengths")),
