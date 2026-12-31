@@ -1,6 +1,6 @@
 {
   "cities-and-knights": {
-    "commit": "f30364e00ed53bb9c226084ceaf6c3f05eb8aa68",
+    "commit": "f87e3b6e20a73eba34a9ef23a4d67ba6dde68dfa",
     "repository": "sneat-games/hextlers-ext-cities-and-knights",
     "sha256": {
       "pack/Develop.lean": "428518b9f91bf9b39bdaba2e4dc7795a44226cafb5759bc9536830785b28d2f2",
@@ -10,7 +10,7 @@
     }
   },
   "conquestor": {
-    "commit": "88cbdb47aaf4fddc78d3e8efd50b4aed969c0279",
+    "commit": "7ab12152280565105b7cfe22b66eb15eaa59bba4",
     "repository": "sneat-games/hextlers-ext-conquestor",
     "sha256": {
       "pack/Attack.lean": "4bafa14868ee39e68e774c547440bfe67b0fea37e48737da348935933b4fe1f8",
@@ -50,7 +50,7 @@
     }
   },
   "standard": {
-    "commit": "d2346f4c2fcf500ecff3f50c984c8071e287a366",
+    "commit": "3f02f845e52075ab0e24f5c5f45ad5f10d15d8b4",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
       "pack/Standard.lean": "7517498d59a60c27224627b476a08783a62ffe736f16081ab879362316dd6d26",
