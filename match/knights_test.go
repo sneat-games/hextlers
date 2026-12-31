@@ -122,7 +122,7 @@ func checkKnights(t *testing.T, combat bool, kind string, before, after knightSt
 		}
 		delete(old, k.id)
 	}
-	if len(old) > 0 && !slices.Contains([]string{"attack", "defeat", "capture", "progress-knight", "progress-displace", "progress-retreat"}, kind) {
+	if len(old) > 0 && !slices.Contains([]string{"attack", "defeat", "capture", "progress-knight", "progress-displace", "progress-retreat", "displace"}, kind) {
 		t.Fatal("a knight disappeared", kind, old)
 	}
 	if kind == "chase" {

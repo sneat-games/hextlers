@@ -63,6 +63,10 @@ In live play use an authoritative monotonic clock per match seat. A bot change c
 
 An outstanding trade does not force the bot to keep trading. On the next eligible tick it may keep waiting, accept or decline a current offer, withdraw its own offer, or choose another legal action permitted by the turn and trade rules. Never queue a second implicit operation. Independent bots have independent limits. Offline simulation and replay use the same timing semantics on a logical clock.
 
+#### REQ: safe-move
+
+A bot without a usable decision never stops a live game. That covers an error in its script, the step limit and a move or trade that the rules refuse. The host then plays the safe move for that seat: an invited seat declines, a seat with an open offer withdraws it, and any other seat takes the first legal choice, as on a timeout. Log the failure. A simulation reports it instead, so that a broken strategy is found.
+
 ## Dependencies
 
 - rule-composition
@@ -86,6 +90,10 @@ An outstanding trade does not force the bot to keep trading. On the next eligibl
 **Given** a custom strategy with Farm and Storm Ports, **when** the same seeded game runs through the shared runtime and the JSON reference runner, **then** decisions, committed positions, draws, trades and rule events agree after each action in both trading modes. Full player views expose the same menu, market restrictions and rule statistics. Unsupported or cyclic values fail without changing the last committed position or random stream.
 
 **Given** four trading bots playing Guilds & Knights with seeds 5 through 8, **when** the runtime reuses board data, **then** the ordered decisions match the recorded transcripts of the previous release and of the current one. A promoted knight changes its own site while unchanged rows remain shared. Editing a trade view, replacing a row or advancing a concurrent fork cannot change an earlier position or a sibling game.
+
+### AC: safe-move
+
+**Given** a bot that uses up its steps on every decision, **when** a live table plays on, **then** placement and ten turns go by with safe moves. As an invited seat it declines, and with an open offer it withdraws the offer. The same bot makes a simulation return the error.
 
 ### AC: map-projection
 

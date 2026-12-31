@@ -13,7 +13,7 @@ import (
 )
 
 func TestLocalCommands(t *testing.T) {
-	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "play -starting-cards Second", "simulate extra", "simulate -peer-trades -mode unknown", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
+	for _, args := range []string{"play -unknown", "play -limit 0", "play -seats 1", "play -mode unknown", "play -goal 3", "play -starting-cards Second", "play -island old", "play -first 3", "play -first -1", "simulate -mode expansion -island homes", "simulate extra", "simulate -peer-trades -mode unknown", "simulate -extension missing", "play -extension missing", "serve -humans 5", "serve -listen invalid", "serve -seed 1", "serve -extension packs/farm"} {
 		if err := run(strings.Fields(args), io.Discard); err == nil {
 			t.Error("accepted", args)
 		}
@@ -34,8 +34,10 @@ func TestLocalCommands(t *testing.T) {
 		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), `"Rules":[{"Rule":"storm-ports","Text":"Turns with closed ports","Turns":[0,`},
 		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "· Ports closed · Storm Ports\n"},
 		{"play -extension ../../packs/storm-ports -goal 6 -seed 7", strings.Repeat("scout\n", 400), "Ports: Closed this turn · Storm Ports. The bank still trades four for one."},
-		{"play -goal 4 -limit 1", "board\n-1\n0\n", "That choice is unavailable."},
-		{"play -limit 9", "0\n0\n0\n0\ntrade {}\ntrade " + `{"Op":"offer","Peers":[2],"Give":[1,0,0,0,0,0,0,0,0],"Take":[0,1,0,0,0,0,0,0,0]}` + "\n", "Trade unavailable."},
+		{"play -first 1 -limit 1", "0\n", "Seat 1 starts."},
+		{"play -island homes -limit 1", "scout\nscout\nscout\nscout\n", "starts."},
+		{"play -goal 4 -limit 1 -seed 2", "board\n-1\n0\n", "That choice is unavailable."},
+		{"play -limit 9 -seed 2", "0\n0\n0\n0\ntrade {}\ntrade " + `{"Op":"offer","Peers":[2],"Give":[1,0,0,0,0,0,0,0,0],"Take":[0,1,0,0,0,0,0,0,0]}` + "\n", "Trade unavailable."},
 		{"play -goal 4", strings.Repeat("scout\n", 100), `"Winner":1`},
 	} {
 		out.Reset()

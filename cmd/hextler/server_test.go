@@ -178,6 +178,48 @@ func TestRoomProtocol(t *testing.T) {
 	t.Fatal("no winner")
 }
 
+// A bot that starts must move without waiting for a person, and the first turn
+// after introductory homes must have its full time.
+func TestRoomStartsItsFirstSeat(t *testing.T) {
+	sel, _ := packs.Compose("standard,cities-and-knights")
+	open := func(humans int, options match.TableOptions) *room {
+		t.Helper()
+		options.Classic = true
+		game, err := match.OpenTableWith(sel, "standard", 3, 10, [32]byte{4}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newRoom(game, humans)
+		for i := range humans {
+			r.tick(time.Now().Add(time.Hour))
+			if r.rev != i || !r.deadline.IsZero() {
+				t.Fatal("the game ran before everybody was there")
+			}
+			r.join(r.code, strings.Repeat(string(rune('a'+i)), 32))
+		}
+		return r
+	}
+	r := open(1, match.TableOptions{First: 2})
+	for range 4 {
+		r.tick(r.deadline)
+	}
+	if v := r.actor(); r.failed || v.P != 3 && v.P != 1 || v.Opening != 5 {
+		t.Fatal("the bots did not place", v.P, v.Opening)
+	}
+	r = open(1, match.TableOptions{First: 1})
+	if !r.deadline.IsZero() {
+		t.Fatal("a person has no clock during the placement")
+	}
+	r = open(2, match.TableOptions{First: 1, Island: match.IntroductoryHomes})
+	if left := time.Until(r.deadline); left < 50*time.Second {
+		t.Fatal("no time for the first turn", left)
+	}
+	r = open(1, match.TableOptions{First: 3, Island: match.IntroductoryHomes})
+	if left := time.Until(r.deadline); left > time.Second {
+		t.Fatal("the bot waits", left)
+	}
+}
+
 func TestRoomClock(t *testing.T) {
 	sel, _ := packs.Compose("standard,cities-and-knights")
 	game, err := match.OpenTable(sel, "standard", 2, 4, [32]byte{1})
@@ -305,4 +347,70 @@ func TestRoomTradeProtocol(t *testing.T) {
 	request(first, r.rev, "", 429)
 	<-r.polls
 	request(first, r.rev-1, "", 200)
+}
+
+// classicRoom plays until the given seat can trade and both seats hold cards.
+func classicRoom(t *testing.T, humans, seat int) *room {
+	t.Helper()
+	sel, err := packs.Compose("standard,cities-and-knights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seed := range byte(20) {
+		game, err := match.OpenTableWith(sel, "standard", 2, 10, [32]byte{seed}, match.TableOptions{Classic: true, StartingCards: match.BothNamed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newRoom(game, humans)
+		for i := range humans {
+			r.join(r.code, strings.Repeat(string("ab"[i]), 32))
+		}
+		for range 60 {
+			v := r.actor()
+			if v.Opening == 0 && v.P == seat && v.Market.Open && game.View(1).Hand[0] > 0 && game.View(2).Hand[1] > 0 {
+				return r
+			}
+			r.advance(0, v.P > humans)
+			if r.failed {
+				t.Fatal("setup failed")
+			}
+		}
+	}
+	t.Fatal("no open market")
+	return nil
+}
+
+// A person proposes to a Scout that plays its own turn.
+func TestRoomScoutAnswersProposal(t *testing.T) {
+	r := classicRoom(t, 1, 2)
+	if !r.trade(1, r.rev, match.Trade{Op: "propose", Give: []int{0, 1, 0, 0, 0, 0, 0, 0, 0}, Take: []int{1, 0, 0, 0, 0, 0, 0, 0, 0}}) {
+		t.Fatal("refused the proposal")
+	}
+	r.tick(r.deadline)
+	if r.failed || r.actor().Market.Offer != nil {
+		t.Fatal("Scout did not answer the proposal")
+	}
+	r.tick(r.deadline)
+	if r.failed {
+		t.Fatal("the room stopped after the answer")
+	}
+}
+
+func TestRoomPaysTimeOncePerPartner(t *testing.T) {
+	r := classicRoom(t, 2, 1)
+	wood, stone := []int{1, 0, 0, 0, 0, 0, 0, 0, 0}, []int{0, 1, 0, 0, 0, 0, 0, 0, 0}
+	start := time.Now().Add(time.Minute)
+	r.deadline = start
+	for deal, want := range []time.Duration{10 * time.Second, 10 * time.Second} {
+		give, take := wood, stone
+		if deal == 1 {
+			give, take = stone, wood
+		}
+		if !r.trade(2, r.rev, match.Trade{Op: "propose", Give: give, Take: take}) || !r.trade(1, r.rev, match.Trade{Op: "accept", Peer: 2}) {
+			t.Fatal("deal refused", deal)
+		}
+		if got := r.deadline.Sub(start); got != want {
+			t.Fatal("wrong time after deal", deal, got)
+		}
+	}
 }

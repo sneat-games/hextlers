@@ -368,7 +368,7 @@ func BenchmarkSharedRuntimeGames(b *testing.B) {
 					}
 					var result ScoutSimulation
 					for b.Loop() {
-						game, err := startTable(selection, profile.mode, 4, profile.goal, [32]byte{1}, *session, BothStartingCards)
+						game, err := startTable(selection, profile.mode, 4, profile.goal, [32]byte{1}, *session, TableOptions{})
 						if err != nil {
 							b.Fatal(err)
 						}

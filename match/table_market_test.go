@@ -48,7 +48,7 @@ func openOracleTable(sel packs.Selection, strategy, mode string, seats, goal int
 	if err != nil {
 		return nil, err
 	}
-	return startTable(sel, mode, seats, goal, seed, *session, BothStartingCards)
+	return startTable(sel, mode, seats, goal, seed, *session, TableOptions{})
 }
 
 func TestScoutNativeStateIsCanonicalAndTransactional(t *testing.T) {

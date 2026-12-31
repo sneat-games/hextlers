@@ -45,7 +45,7 @@ func TestGuildsDecisionTranscripts(t *testing.T) {
 		{current, 8, 876, "1f794e11fc0ef98cf1215c5b8ca570f5e213327babb31987ff5ba976e0d64f6d"},
 	} {
 		t.Run(fmt.Sprintf("seed-%d-%d", tc.seed, tc.decisions), func(t *testing.T) {
-			table, err := startTable(sel, "expansion", 4, 13, [32]byte{tc.seed}, *tc.rules, BothStartingCards)
+			table, err := startTable(sel, "expansion", 4, 13, [32]byte{tc.seed}, *tc.rules, TableOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}

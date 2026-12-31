@@ -31,6 +31,10 @@ func (t *Table) readNative() error {
 	p.Walls, p.Guilds = r.ints(field(state, "walls")), r.ints(field(state, "guilds"))
 	p.Terrain, p.Coords, p.Tiles = r.rows(field(state, "terrain")), r.rows(field(state, "coords")), r.rows(field(state, "tiles"))
 	p.Edges, p.Roads, p.Levels = r.rows(field(state, "edges")), r.rows(field(state, "roads")), r.rows(field(state, "levels"))
+	p.Classic, p.BonusCards = r.bool(field(state, "classic")), r.bool(field(state, "bonusCards"))
+	p.LostCities, p.Shortage = r.ints(field(state, "lostCities")), r.ints(field(state, "shortage"))
+	p.Metropolises = r.ints(field(state, "metropolises"))
+	p.First = r.int(field(state, "first"))
 	p.StartingCards = StartingCards(r.string(field(state, "startingCards")))
 	if route := r.dict(field(state, "route")); route != nil {
 		p.Route = &RouteAward{
@@ -46,6 +50,9 @@ func (t *Table) readNative() error {
 	p.nativeMenu, p.nativeSites = r.list(field(state, "menu")), r.list(field(state, "sites"))
 	p.Bank, p.Goods = r.rows(field(state, "bank")), r.rows(field(state, "goods"))
 	p.Progress.Hands = readList(&r, field(r.dict(field(state, "progress")), "hands"), r.strings)
+	development := r.dict(field(state, "development"))
+	p.Development.Hands = readList(&r, field(development, "hands"), r.strings)
+	p.Development.Army, p.Development.Leader = r.ints(field(development, "army")), r.int(field(development, "leader"))
 	p.RuleEvents = readList(&r, field(state, "ruleEvents"), r.note)
 	p.RuleStats = readDict(&r, field(state, "ruleStats"), r.counts)
 
@@ -53,11 +60,13 @@ func (t *Table) readNative() error {
 	p.Market.Sent = r.int(field(market, "sent"))
 	p.Market.Ports = r.rows(field(market, "ports"))
 	p.Market.Kinds, p.Market.Rates, p.Market.Used = r.ints(field(market, "kinds")), r.ints(field(market, "rates")), r.ints(field(market, "used"))
+	p.Market.Supply, p.Market.Proposed = r.ints(field(market, "supply")), r.ints(field(market, "proposed"))
 	p.Market.Closed = readList(&r, field(market, "closed"), r.strings)
 	if offer := r.dict(field(market, "offer")); offer != nil {
 		p.Market.Offer = &Offer{
 			Give: r.ints(field(offer, "give")), Take: r.ints(field(offer, "take")),
 			Peers: r.ints(field(offer, "peers")), Flex: r.ints(field(offer, "flex")),
+			Proposed: r.bool(field(offer, "proposed")),
 		}
 		if replies := r.dict(field(offer, "replies")); replies != nil {
 			p.Market.Offer.Replies = make(map[int][][]int, replies.Len())
