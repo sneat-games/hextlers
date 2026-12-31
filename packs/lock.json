@@ -1,6 +1,6 @@
 {
   "cities-and-knights": {
-    "commit": "1afed9e6712917be914a46ac8d1a3dbbb284bcb6",
+    "commit": "c30143fce6d17ab2f5e7f086fc7b42ea3bb79063",
     "repository": "sneat-games/hextlers-ext-cities-and-knights",
     "sha256": {
       "pack/Develop.lean": "09b3c3630cfe535b97576b5a093fec214d6728aeef0cf6443759d9aea8dc4a5b",
@@ -10,7 +10,7 @@
     }
   },
   "conquestor": {
-    "commit": "0c9e2335a936780fcf43128cf26a67f307a93958",
+    "commit": "bd36ea1b110b11cf4e0a930975fa657c5818fec5",
     "repository": "sneat-games/hextlers-ext-conquestor",
     "sha256": {
       "pack/Attack.lean": "4bafa14868ee39e68e774c547440bfe67b0fea37e48737da348935933b4fe1f8",
@@ -20,7 +20,7 @@
     }
   },
   "farm": {
-    "commit": "8994ce64412ab26a132c4daea8a3cce3a5b2225a",
+    "commit": "c20f37324e3460883a0182ed0cf190e150170d13",
     "repository": "sneat-games/hextlers-ext-farm",
     "sha256": {
       "pack/Farm.lean": "f75ff85c24b569e9e7870aa5bb7b2a5cc08d2b41be315da86635383e17987276",
@@ -30,7 +30,7 @@
     }
   },
   "iron-world": {
-    "commit": "c8b2b7bdaa495c86bc24cd16baf4d2ade0a47f6e",
+    "commit": "811a61417f3b75ef77db64b4d5c2666d8eb40a74",
     "repository": "sneat-games/hextlers-ext-iron-world",
     "sha256": {
       "pack/Iron.lean": "6af5cc5c3ed002ae95a4d3ccad6b9542d079f2504148ecf9dcb06557af90b6a3",
@@ -40,17 +40,17 @@
     }
   },
   "scout": {
-    "commit": "bd40f5c85845c6e9e4abdcd932b43610c2cf6476",
+    "commit": "266813c11ac5e0358dc1a2e6adcb104111ac432c",
     "repository": "sneat-games/hextlers-bot-scout",
     "sha256": {
       "pack/Choose.lean": "51e3c0e6ecd71164d28dc53c1e34cab44d74b756d2b4fb00e01074d380ce1973",
-      "pack/choose.star": "e4691ac5a1e83e4ddf28088c0a62ff729077ab93bff06dfd08a4fd2572ee2778",
+      "pack/choose.star": "0a18981aacd53e6d54a850e77b3ed874e73cfa1117e3b6f00c2364eb29456ab9",
       "pack/manifest.json": "63a4fe3ed3572a70ec9a164591b8a17d62345cae261ba18910c3dee280b320cc",
-      "spec/features/scout/README.md": "5c1f2928575424e09f343203c568b0c8b619a98ec95d32295858b86b4dd0756c"
+      "spec/features/scout/README.md": "a84db47348e9a6f927e79655b3438c007e2fb2157b223128df330f07ecfa33a7"
     }
   },
   "standard": {
-    "commit": "4223dc196a54678d5c040bd0eb3c5a1451bc3b4a",
+    "commit": "ac7a73435a9224f8104aef4a8713e9c15057e110",
     "repository": "sneat-games/hextlers-ext-standard",
     "sha256": {
       "pack/Standard.lean": "9f6ce923c0a4581c35459c81daac6660bed4cb51a4acecd9f5fcdbe38526e0e9",
